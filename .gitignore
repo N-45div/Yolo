@@ -25,3 +25,6 @@ dist/
 # Private research (kept local)
 research_notes/
 reports/
+
+# Internal planning docs (kept local)
+internal/

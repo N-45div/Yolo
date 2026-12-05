@@ -24,7 +24,6 @@ _coming Day 10_
 |---|---|
 | `app/` | Native Android app (Expo + React Native), scaffolded with `npx solana-mobile create` from the `expo-kit-wallet` template |
 | `proxy/` | Small backend (Hono, Cloudflare Workers) that holds the API keys and calls Coingecko + Claude |
-| `TIMELINE.md` | Day-by-day build plan |
 
 ## Setup
 
