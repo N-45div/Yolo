@@ -1,5 +1,5 @@
 {
-  "name": "app",
+  "name": "openstock",
   "scripts": {
     "android": "expo run:android",
     "android:build": "expo prebuild -p android",
@@ -15,7 +15,7 @@
     "start": "expo start",
     "web": "expo start --web"
   },
-  "displayName": "App example",
+  "displayName": "OpenStock",
   "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
   "usecase": "Mobile",
   "keywords": [
