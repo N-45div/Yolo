@@ -1,3 +1,5 @@
 # Copy to .dev.vars (gitignored) and fill in. Never commit real keys.
 COINGECKO_API_KEY=your-coingecko-analyst-key
 ANTHROPIC_API_KEY=your-anthropic-key
+# Free key from finnhub.io, used only for the real stock's previous close
+FINNHUB_API_KEY=your-finnhub-key
