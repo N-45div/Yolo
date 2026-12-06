@@ -59,7 +59,7 @@ export async function cg<T = unknown>(
   return {
     data,
     source: {
-      id: `cg:${path}?${url.searchParams.toString()}`,
+      id: url.search ? `cg:${path}${url.search}` : `cg:${path}`,
       path,
       fetchedAt: new Date().toISOString(),
     },

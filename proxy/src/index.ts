@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { marketStatus } from "./calendar";
-import { cg, isAllowed } from "./coingecko";
-import { listStocks } from "./registry";
+import { cg, isAllowed, UpstreamError } from "./coingecko";
+import { getStockGap } from "./gap";
+import { listStocks, STOCK_ID } from "./registry";
 
 type Bindings = {
   COINGECKO_API_KEY: string;
@@ -12,6 +13,10 @@ type Bindings = {
 };
 
 const ATTRIBUTION = "Data by CoinGecko API";
+
+function upstreamStatus(e: unknown): 404 | 502 {
+  return e instanceof UpstreamError && e.status === 404 ? 404 : 502;
+}
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -46,6 +51,17 @@ app.get("/stocks", async (c) => {
     return c.json({ stocks, count: stocks.length, sources: sources.map((s) => s.id), attribution: ATTRIBUTION });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
+// One stock: its real issuer tokens, Solana liquidity and the live gap.
+app.get("/stock/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!STOCK_ID.test(id)) return c.json({ error: "invalid id" }, 400);
+  try {
+    return c.json(await getStockGap(c.env, id));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }
 });
 
