@@ -18,6 +18,7 @@ const ALLOWED: RegExp[] = [
   /^\/onchain\/networks\/solana\/pools\/[1-9A-HJ-NP-Za-km-z]{32,44}(\/trades|\/ohlcv\/(day|hour|minute))?$/,
   /^\/onchain\/search\/pools$/,
   /^\/search$/,
+  /^\/coins\/[a-z0-9-]+\/market_chart\/range$/,
 ];
 
 export function isAllowed(path: string): boolean {
@@ -25,6 +26,15 @@ export function isAllowed(path: string): boolean {
 }
 
 export type CgSource = { id: string; path: string; fetchedAt: string };
+
+export class UpstreamError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
 
 export async function cg<T = unknown>(
   apiKey: string,
@@ -43,7 +53,7 @@ export async function cg<T = unknown>(
   } as RequestInit);
 
   if (!res.ok) {
-    throw new Error(`Coingecko ${res.status} on ${path}`);
+    throw new UpstreamError(`Coingecko ${res.status} on ${path}`, res.status);
   }
   const data = (await res.json()) as T;
   return {
