@@ -6,7 +6,8 @@
     "dev": "tsx watch src/dev.ts",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "dev:worker": "wrangler dev"
+    "dev:worker": "wrangler dev",
+    "test": "tsx --test src/*.test.ts"
   },
   "keywords": [],
   "author": "",

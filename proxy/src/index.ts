@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { marketStatus } from "./calendar";
 import { cg, isAllowed } from "./coingecko";
 
 type Bindings = {
@@ -21,15 +22,16 @@ app.get("/health", (c) =>
   }),
 );
 
-// Market status: Wall Street open/closed (NYSE regular hours, Mon–Fri 9:30–16:00 ET).
-// Holidays are not handled yet (Day 2 TODO).
+// Market status: NYSE regular hours with holidays and early closes.
 app.get("/market-status", (c) => {
-  const now = new Date();
-  const et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
-  const day = et.getDay();
-  const mins = et.getHours() * 60 + et.getMinutes();
-  const wallStreetOpen = day >= 1 && day <= 5 && mins >= 570 && mins < 960;
-  return c.json({ wallStreetOpen, solanaOpen: true, etTime: et.toISOString() });
+  const s = marketStatus();
+  return c.json({
+    wallStreetOpen: s.wallStreetOpen,
+    solanaOpen: true,
+    lastClose: s.lastClose.toISOString(),
+    lastCloseDate: s.lastCloseDate,
+    nextOpen: s.nextOpen.toISOString(),
+  });
 });
 
 // Dev-only passthrough for allowlisted Coingecko paths, handy while building.
@@ -47,8 +49,8 @@ app.get("/cg/*", async (c) => {
   }
 });
 
-// Day 2–3: /card/:id and /pack/today
-// Day 5: /second-look
-// Day 7: /verify-genesis
+// Day 3: /resolve (Second Look)
+// Day 5: /verdict
+// Day 7: /pack/today, /verify-genesis
 
 export default app;
