@@ -2,12 +2,15 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { marketStatus } from "./calendar";
 import { cg, isAllowed } from "./coingecko";
+import { listStocks } from "./registry";
 
 type Bindings = {
   COINGECKO_API_KEY: string;
   ANTHROPIC_API_KEY: string;
   APP_ENV?: string;
 };
+
+const ATTRIBUTION = "Data by CoinGecko API";
 
 const app = new Hono<{ Bindings: Bindings }>();
 
@@ -34,6 +37,16 @@ app.get("/market-status", (c) => {
   });
 });
 
+// Every tokenized stock Coingecko tracks.
+app.get("/stocks", async (c) => {
+  try {
+    const { stocks, sources } = await listStocks(c.env.COINGECKO_API_KEY);
+    return c.json({ stocks, count: stocks.length, sources: sources.map((s) => s.id), attribution: ATTRIBUTION });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
 // Dev-only passthrough for allowlisted Coingecko paths, handy while building.
 // Disabled in production.
 app.get("/cg/*", async (c) => {
@@ -43,7 +56,7 @@ app.get("/cg/*", async (c) => {
   try {
     const params = Object.fromEntries(new URL(c.req.url).searchParams);
     const { data, source } = await cg(c.env.COINGECKO_API_KEY, path, params);
-    return c.json({ data, source, attribution: "Data by CoinGecko API" });
+    return c.json({ data, source, attribution: ATTRIBUTION });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 502);
   }
