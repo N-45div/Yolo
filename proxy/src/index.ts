@@ -7,6 +7,7 @@ import { listStocks } from "./registry";
 type Bindings = {
   COINGECKO_API_KEY: string;
   ANTHROPIC_API_KEY: string;
+  FINNHUB_API_KEY?: string;
   APP_ENV?: string;
 };
 
@@ -21,6 +22,7 @@ app.get("/health", (c) =>
     ok: true,
     coingeckoKey: Boolean(c.env.COINGECKO_API_KEY),
     anthropicKey: Boolean(c.env.ANTHROPIC_API_KEY),
+    finnhubKey: Boolean(c.env.FINNHUB_API_KEY),
     env: c.env.APP_ENV ?? "dev",
   }),
 );
