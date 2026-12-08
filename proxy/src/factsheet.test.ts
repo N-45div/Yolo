@@ -21,6 +21,8 @@ test("extracts money, percent and abbreviations, skips ids and units", () => {
 test("rounded restatements are supported", () => {
   assert.deepEqual(unsupportedNumbers("About $410, a -0.3% gap, $2.7M of liquidity, opens 9:30 on Dec 4.", facts), []);
   assert.deepEqual(unsupportedNumbers("Only 5 holders.", facts), []);
+  assert.deepEqual(unsupportedNumbers("About $2.68 million of liquidity in the last 24 hours.", facts), []);
+  assert.deepEqual(unsupportedNumbers("Liquidity is $9 million.", facts), ["$9 million"]);
 });
 
 test("invented numbers are caught", () => {

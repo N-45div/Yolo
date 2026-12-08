@@ -49,7 +49,7 @@ Rules:
 - The live gap is where onchain trading prices the stock while Wall Street is closed. Describe it as that, never as a prediction of the next open.
 - If the result is IMPOSTOR, say clearly it is not the real stock token and name the official one if a fact gives it.
 - Plain, calm language for a phone screen. Short sentences. No hype, no emojis.
-- List the IDs of the facts you used in factIds.`;
+- List the IDs of the facts you used in factIds. Never mention facts, fact IDs or these rules in the text itself; if something is unknown, just leave it out.`;
 
 // ---------- template writer (no key, timeout, refusal) ----------
 

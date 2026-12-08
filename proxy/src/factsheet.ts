@@ -104,7 +104,11 @@ export function buildFacts(finding: Finding, gap: StockGap | null): Fact[] {
 
 // ---------- number checking ----------
 
-const NUM = /(\$)?(-|\+|−)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?:\s?(%|[kKmMbB](?![a-z])))?/g;
+const NUM =
+  /(\$)?(-|\+|−)?(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?(?:\s?(%|thousand\b|million\b|billion\b|[kKmMbB](?![a-z])))?/gi;
+// Time windows like "24 hours" or "24h" are units, not claims.
+const TIME_UNIT = /^[\s-]?(h\b|hrs?\b|hours?\b)/i;
+const MULT: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, million: 1e6, b: 1e9, billion: 1e9 };
 
 type Num = { value: number; decimals: number; pct: boolean; raw: string };
 
@@ -112,12 +116,13 @@ export function numbersIn(text: string): Num[] {
   const out: Num[] = [];
   for (const m of text.matchAll(NUM)) {
     const [raw, , sign, int, frac = "", suffix = ""] = m;
-    // Skip digits glued to letters (mint fragments like "XsDo…zoB", "F3" fact ids, "24h").
     const before = text[m.index! - 1] ?? " ";
-    const after = text[m.index! + raw.length] ?? " ";
-    if (/[A-Za-z0-9_]/.test(before) || /[A-Za-z_]/.test(after)) continue;
+    const rest = text.slice(m.index! + raw.length);
+    if (!suffix && TIME_UNIT.test(rest)) continue;
+    // Skip digits glued to letters (mint fragments like "XsDo…zoB", "F3" fact ids).
+    if (/[A-Za-z0-9_]/.test(before) || /^[A-Za-z_]/.test(rest)) continue;
     let value = Number(int.replace(/,/g, "") + frac);
-    const mult = { k: 1e3, m: 1e6, b: 1e9 }[suffix.toLowerCase() as "k" | "m" | "b"];
+    const mult = MULT[suffix.toLowerCase()];
     if (mult) value *= mult;
     if (sign === "-" || sign === "−") value = -value;
     out.push({ value, decimals: frac ? frac.length - 1 : 0, pct: suffix === "%", raw: raw.trim() });
@@ -134,7 +139,7 @@ function supported(n: Num, allowed: Num[]): boolean {
       if (v === n.value || Math.abs(v) === Math.abs(n.value)) return true;
       // "$2.7M" for 2,677,584, "-0.3%" for -0.29%, "$410" for $410.65.
       const tol = Math.max(10 ** -n.decimals / 2, Math.abs(v) * 0.005);
-      const mag = n.raw.match(/[kKmMbB]$/) ? Math.abs(n.value) * 0.05 : tol;
+      const mag = /([kmb]|thousand|million|billion)$/i.test(n.raw) ? Math.abs(n.value) * 0.05 : tol;
       if (Math.abs(Math.abs(v) - Math.abs(n.value)) <= mag) return true;
     }
     return false;
