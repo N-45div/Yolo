@@ -5,6 +5,7 @@ import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
 import { listStocks, STOCK_ID } from "./registry";
 import { secondLook } from "./secondlook";
+import { getVerdict } from "./verdict";
 
 type Bindings = {
   COINGECKO_API_KEY: string;
@@ -69,21 +70,30 @@ app.get("/stock/:id", async (c) => {
 // Second Look: what was shared (tweet, link, mint, "$TSLAX") -> real token or impostor.
 const MAX_INPUT = 2000;
 
-async function runSecondLook(c: Context<{ Bindings: Bindings }>, input: unknown) {
-  if (typeof input !== "string" || !input.trim()) return c.json({ error: "send { text }" }, 400);
-  if (input.length > MAX_INPUT) return c.json({ error: "text too long" }, 413);
-  try {
-    return c.json(await secondLook(c.env.COINGECKO_API_KEY, input));
-  } catch (e) {
-    return c.json({ error: (e as Error).message }, 502);
-  }
+type Ctx = Context<{ Bindings: Bindings }>;
+
+/** POST { text } or GET ?q= for a handler that takes the shared text. */
+function textRoute(path: string, run: (c: Ctx, text: string) => Promise<unknown>) {
+  const handle = async (c: Ctx, input: unknown) => {
+    if (typeof input !== "string" || !input.trim()) return c.json({ error: "send { text }" }, 400);
+    if (input.length > MAX_INPUT) return c.json({ error: "text too long" }, 413);
+    try {
+      return c.json(await run(c, input));
+    } catch (e) {
+      return c.json({ error: (e as Error).message }, 502);
+    }
+  };
+  app.post(path, async (c) => {
+    const body = await c.req.json<{ text?: unknown }>().catch(() => ({ text: undefined }));
+    return handle(c, body.text);
+  });
+  app.get(path, (c) => handle(c, c.req.query("q")));
 }
 
-app.post("/second-look", async (c) => {
-  const body = await c.req.json<{ text?: unknown }>().catch(() => ({ text: undefined }));
-  return runSecondLook(c, body.text);
-});
-app.get("/second-look", (c) => runSecondLook(c, c.req.query("q")));
+textRoute("/second-look", (c, text) => secondLook(c.env.COINGECKO_API_KEY, text));
+
+// Verdict card: Second Look + live gap + a short cited write-up (AI, or template without a key).
+textRoute("/verdict", (c, text) => getVerdict(c.env, text));
 
 // Dev-only passthrough for allowlisted Coingecko paths, handy while building.
 // Disabled in production.
@@ -100,7 +110,6 @@ app.get("/cg/*", async (c) => {
   }
 });
 
-// Day 5: /verdict
 // Day 7: /pack/today, /verify-genesis
 
 export default app;
