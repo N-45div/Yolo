@@ -1,9 +1,10 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { marketStatus } from "./calendar";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
 import { listStocks, STOCK_ID } from "./registry";
+import { secondLook } from "./secondlook";
 
 type Bindings = {
   COINGECKO_API_KEY: string;
@@ -65,6 +66,25 @@ app.get("/stock/:id", async (c) => {
   }
 });
 
+// Second Look: what was shared (tweet, link, mint, "$TSLAX") -> real token or impostor.
+const MAX_INPUT = 2000;
+
+async function runSecondLook(c: Context<{ Bindings: Bindings }>, input: unknown) {
+  if (typeof input !== "string" || !input.trim()) return c.json({ error: "send { text }" }, 400);
+  if (input.length > MAX_INPUT) return c.json({ error: "text too long" }, 413);
+  try {
+    return c.json(await secondLook(c.env.COINGECKO_API_KEY, input));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 502);
+  }
+}
+
+app.post("/second-look", async (c) => {
+  const body = await c.req.json<{ text?: unknown }>().catch(() => ({ text: undefined }));
+  return runSecondLook(c, body.text);
+});
+app.get("/second-look", (c) => runSecondLook(c, c.req.query("q")));
+
 // Dev-only passthrough for allowlisted Coingecko paths, handy while building.
 // Disabled in production.
 app.get("/cg/*", async (c) => {
@@ -80,7 +100,6 @@ app.get("/cg/*", async (c) => {
   }
 });
 
-// Day 3: /resolve (Second Look)
 // Day 5: /verdict
 // Day 7: /pack/today, /verify-genesis
 
