@@ -1,18 +1,24 @@
-// Buy the REAL tokenized stock: SOL -> official issuer mint via Jupiter.
+// Buy the REAL tokenized stock: SOL or USDC -> official issuer mint via Jupiter.
 // Two guards before any transaction is built:
-//   1. the mint must be one of the stock's official Solana mints (Coingecko registry)
-//   2. the Jupiter fill price must be within MAX_DEVIATION of Coingecko's price
+//   1. the mint must be one of the stock's official Solana mints (CoinGecko registry)
+//   2. the Jupiter fill price must be within MAX_DEVIATION of CoinGecko's price
 // The proxy returns an unsigned transaction; the user's wallet signs and sends it.
 
 import { HOUR, memo } from "./cache";
 import { cg, type CgSource } from "./coingecko";
-import { getStock, solanaTokens } from "./registry";
+import { getStock, solanaTokens, STOCK_ID } from "./registry";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+// What the user pays with. In a falling market many users hold USDC, not SOL.
+export const PAY = {
+  SOL: { mint: SOL_MINT, decimals: 9, coinId: "solana", min: 0.001, max: 2 },
+  USDC: { mint: USDC_MINT, decimals: 6, coinId: "usd-coin", min: 1, max: 250 },
+} as const;
+export type Pay = keyof typeof PAY;
 const JUP = "https://lite-api.jup.ag/swap/v1";
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-export const MIN_LAMPORTS = 1_000_000; // 0.001 SOL
-export const MAX_LAMPORTS = 2_000_000_000; // 2 SOL cap while this is a hackathon build
 const MAX_DEVIATION_PCT = 3;
 const SLIPPAGE_BPS = 100;
 
@@ -39,10 +45,13 @@ type JupSwap = { swapTransaction: string; lastValidBlockHeight: number };
 export type BuyQuote = {
   stock: { id: string; ticker: string; name: string };
   token: { coinId: string; symbol: string; issuerName: string; mint: string };
+  pay: Pay;
+  inAmount: number;
+  /** Kept for older app builds: the SOL amount when paying with SOL. */
   inSol: number;
   outTokens: number;
   minOutTokens: number;
-  priceUsd: { fill: number; coingecko: number; sol: number };
+  priceUsd: { fill: number; coingecko: number; payToken: number };
   deviationPct: number;
   priceImpactPct: number;
   route: string[];
@@ -67,15 +76,19 @@ function decimals(apiKey: string, mint: string): Promise<{ decimals: number; sou
 
 export async function buyQuote(
   apiKey: string,
-  req: { stockId: unknown; mint: unknown; user: unknown; lamports: unknown },
+  req: { stockId: unknown; mint: unknown; user: unknown; pay?: unknown; amount?: unknown; lamports?: unknown },
 ): Promise<BuyQuote> {
   const { stockId, mint, user } = req;
-  const lamports = Number(req.lamports);
+  const payKey: Pay = req.pay === "USDC" ? "USDC" : "SOL";
+  const pay = PAY[payKey];
+  const amount = req.amount != null ? Number(req.amount) : Number(req.lamports) / 1e9;
   if (typeof stockId !== "string" || typeof mint !== "string" || typeof user !== "string")
-    throw new BuyError("send { stockId, mint, user, lamports }", 400);
+    throw new BuyError("send { stockId, mint, user, pay, amount }", 400);
+  if (!STOCK_ID.test(stockId)) throw new BuyError("invalid stockId", 400);
   if (!BASE58.test(mint) || !BASE58.test(user)) throw new BuyError("invalid address", 400);
-  if (!Number.isInteger(lamports) || lamports < MIN_LAMPORTS || lamports > MAX_LAMPORTS)
-    throw new BuyError(`amount must be between ${MIN_LAMPORTS / 1e9} and ${MAX_LAMPORTS / 1e9} SOL`, 400);
+  if (!Number.isFinite(amount) || amount < pay.min || amount > pay.max)
+    throw new BuyError(`amount must be between ${pay.min} and ${pay.max} ${payKey}`, 400);
+  const atoms = Math.round(amount * 10 ** pay.decimals);
 
   // Guard 1: only an official issuer mint for this stock.
   const stock = await getStock(apiKey, stockId);
@@ -83,32 +96,35 @@ export async function buyQuote(
   if (!token) throw new BuyError(`Not an official ${stock.name} token. OpenStock only buys the real mint.`, 409);
 
   const quote = await jup<JupQuote>(
-    `${JUP}/quote?inputMint=${SOL_MINT}&outputMint=${mint}&amount=${lamports}` +
+    `${JUP}/quote?inputMint=${pay.mint}&outputMint=${mint}&amount=${atoms}` +
       `&slippageBps=${SLIPPAGE_BPS}&restrictIntermediateTokens=true`,
   );
   const [prices, dec] = await Promise.all([
     cg<Record<string, { usd?: number }>>(apiKey, "/simple/price", {
-      ids: `solana,${token.coinId}`,
+      ids: `${pay.coinId},${token.coinId}`,
       vs_currencies: "usd",
     }),
     decimals(apiKey, mint),
   ]);
-  const solUsd = prices.data.solana?.usd;
+  const payUsd = prices.data[pay.coinId]?.usd;
   const cgUsd = prices.data[token.coinId]?.usd;
-  if (!solUsd || !cgUsd) throw new BuyError("No Coingecko price to check the fill against", 502);
+  if (!payUsd || !cgUsd) throw new BuyError("No CoinGecko price to check the fill against", 502);
 
-  const inSol = Number(quote.inAmount) / 1e9;
+  const inAmount = Number(quote.inAmount) / 10 ** pay.decimals;
   const outTokens = Number(quote.outAmount) / 10 ** dec.decimals;
   if (!outTokens) throw new BuyError("Jupiter returned no output", 502);
-  const fill = (inSol * solUsd) / outTokens;
+  const fill = (inAmount * payUsd) / outTokens;
+  // Guard on the worst case the user can get (slippage included), not just the expected fill.
+  const worstFill = (inAmount * payUsd) / (Number(quote.otherAmountThreshold) / 10 ** dec.decimals);
   const deviationPct = Math.round((fill / cgUsd - 1) * 10_000) / 100;
 
-  // Guard 2: refuse a fill far from Coingecko's price (thin pool, bad route).
-  if (Math.abs(deviationPct) > MAX_DEVIATION_PCT)
+  // Guard 2: refuse a fill far from CoinGecko's price (thin pool, bad route).
+  const worstDeviationPct = Math.round((worstFill / cgUsd - 1) * 10_000) / 100;
+  if (Math.abs(deviationPct) > MAX_DEVIATION_PCT || worstDeviationPct > MAX_DEVIATION_PCT)
     throw new BuyError(
-      `Fill price $${fill.toFixed(2)} is ${deviationPct}% from Coingecko's $${cgUsd}. Not building this trade.`,
+      `Fill price $${fill.toFixed(2)} is ${deviationPct}% from CoinGecko's $${cgUsd}. Not building this trade.`,
       409,
-      { fill, coingecko: cgUsd, deviationPct },
+      { fill, worstFill, coingecko: cgUsd, deviationPct, worstDeviationPct },
     );
 
   const swap = await jup<JupSwap>(`${JUP}/swap`, {
@@ -126,10 +142,12 @@ export async function buyQuote(
   return {
     stock: { id: stock.id, ticker: stock.ticker, name: stock.name },
     token: { coinId: token.coinId, symbol: token.symbol, issuerName: token.issuerName, mint },
-    inSol,
+    pay: payKey,
+    inAmount,
+    inSol: payKey === "SOL" ? inAmount : 0,
     outTokens,
     minOutTokens: Number(quote.otherAmountThreshold) / 10 ** dec.decimals,
-    priceUsd: { fill: Math.round(fill * 100) / 100, coingecko: cgUsd, sol: solUsd },
+    priceUsd: { fill: Math.round(fill * 100) / 100, coingecko: cgUsd, payToken: payUsd },
     deviationPct,
     priceImpactPct: Math.round(Number(quote.priceImpactPct) * 10_000) / 100,
     route: quote.routePlan.map((r) => r.swapInfo.label ?? "?"),
