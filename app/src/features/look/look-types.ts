@@ -1,6 +1,6 @@
 // Shapes returned by the proxy's /verdict and /buy/quote routes (the parts the app uses).
 
-export type Verdict = 'REAL' | 'IMPOSTOR' | 'NOT_A_STOCK' | 'NOT_FOUND'
+export type Verdict = 'REAL' | 'IMPOSTOR' | 'UNVERIFIED' | 'NOT_A_STOCK' | 'NOT_FOUND'
 
 export type OfficialToken = {
   coinId: string

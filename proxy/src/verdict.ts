@@ -51,6 +51,7 @@ Rules:
 - No forecasts and no investment advice. Never tell the user to buy or sell. You may say which mint is the official one and what the risks are.
 - The live gap is where onchain trading prices the stock while Wall Street is closed. Describe it as that, never as a prediction of the next open.
 - If the result is IMPOSTOR, say clearly it is not the real stock token and name the official one if a fact gives it.
+- If the result is UNVERIFIED, do not call it fake: say the issuer it names has no token for this stock in CoinGecko's registry, so it cannot be confirmed, and name a listed official token if a fact gives it.
 - Plain, calm language for a phone screen. Short sentences. No hype, no emojis.
 - List the IDs of the facts you used in factIds. Never mention facts, fact IDs or these rules in the text itself; if something is unknown, just leave it out.`;
 
@@ -65,6 +66,8 @@ function templateCard(
   let summary = finding.headline;
   if (finding.verdict === "IMPOSTOR" && o && s)
     summary += ` The official ${s.name} token is ${o.issuerName}'s ${o.symbol}.`;
+  if (finding.verdict === "UNVERIFIED" && o && s)
+    summary += ` A listed official ${s.name} token is ${o.issuerName}'s ${o.symbol}.`;
   if (finding.verdict === "REAL" && o) summary += ` Mint ${o.solanaMint.slice(0, 4)}…${o.solanaMint.slice(-4)}.`;
   let gapNote: string | null = null;
   if (gap?.gapPct != null && gap.impliedStockPrice != null && !gap.market.wallStreetOpen) {
@@ -78,7 +81,9 @@ function templateCard(
       ? `Real: ${o.issuerName}'s official ${s.name} token`
       : finding.verdict === "IMPOSTOR"
         ? `Impostor: not a real ${s ? `${s.name} ` : ""}stock token`
-        : finding.headline.replace(/\.$/, "");
+        : finding.verdict === "UNVERIFIED"
+          ? `Unverified: not in CoinGecko's ${s ? `${s.name} ` : ""}issuer list`
+          : finding.headline.replace(/\.$/, "");
   return { headline: headline.slice(0, 90), summary, gapNote, risks };
 }
 

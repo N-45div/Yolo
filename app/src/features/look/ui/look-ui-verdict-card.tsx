@@ -9,6 +9,7 @@ import type { Fact, OfficialToken, StockGap, Verdict, VerdictCard, XMentions } f
 const BADGE: Record<Verdict, { bg: string; fg: string; icon: keyof typeof Ionicons.glyphMap }> = {
   REAL: { bg: '#16A34A', fg: '#FFFFFF', icon: 'shield-checkmark' },
   IMPOSTOR: { bg: '#DC2626', fg: '#FFFFFF', icon: 'warning' },
+  UNVERIFIED: { bg: '#EA580C', fg: '#FFFFFF', icon: 'alert-circle' },
   NOT_A_STOCK: { bg: '#F59E0B', fg: '#111827', icon: 'help-circle' },
   NOT_FOUND: { bg: '#6B7280', fg: '#FFFFFF', icon: 'search' },
 }
@@ -176,7 +177,7 @@ export function LookUiVerdictCard({ card, footer }: { card: VerdictCard; footer?
       {card.social && card.social.count > 0 ? <LookUiSocial social={card.social} /> : null}
 
       {official ? (
-        <LookUiOfficialToken label={card.verdict === 'REAL' ? 'Official token' : 'The real one'} token={official} />
+        <LookUiOfficialToken label={card.verdict === 'REAL' ? 'Official token' : card.verdict === 'UNVERIFIED' ? 'A listed official token' : 'The real one'} token={official} />
       ) : null}
 
       {footer}

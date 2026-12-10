@@ -55,7 +55,7 @@ export function LookFeatureVerdict({ q }: { q: string }) {
   }
 
   const finding = data.secondLook.findings.find((f) => f.verdict === data.verdict) ?? data.secondLook.findings[0]
-  const canBuy = finding?.stock && finding.officialToken && (data.verdict === 'REAL' || data.verdict === 'IMPOSTOR')
+  const canBuy = finding?.stock && finding.officialToken && (data.verdict === 'REAL' || data.verdict === 'IMPOSTOR' || data.verdict === 'UNVERIFIED')
 
   return (
     <ShellUiPage>

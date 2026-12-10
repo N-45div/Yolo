@@ -12,7 +12,8 @@ import { getLiquidity } from "./gap";
 import { normaliseName, parseInput, tweetHtmlToText } from "./parse";
 import { getStock, listStocks, solanaTokens, type IssuerToken, type Stock } from "./registry";
 
-export type Verdict = "REAL" | "IMPOSTOR" | "NOT_A_STOCK" | "NOT_FOUND";
+/** UNVERIFIED: claims an issuer that CoinGecko's registry has no token from for this stock, so it can be neither confirmed nor refuted. */
+export type Verdict = "REAL" | "IMPOSTOR" | "UNVERIFIED" | "NOT_A_STOCK" | "NOT_FOUND";
 
 type SolToken = IssuerToken & { solanaMint: string };
 
@@ -331,6 +332,32 @@ async function resolveTicker(ctx: Ctx, tag: string): Promise<Finding> {
   return f;
 }
 
+const ISSUERS: [string, RegExp][] = [
+  ["xstocks", /\bx ?stocks?\b/i],
+  ["ondo", /\bondo\b/i],
+  ["backpack", /\bbackpack\b/i],
+  ["securitize", /\bsecuritize\b/i],
+  ["dinari", /\bdinari\b/i],
+  ["robinhood", /\brobinhood\b/i],
+  ["prestocks", /\bpre ?stocks?\b/i],
+];
+
+/** Which tokenized-stock issuer a name refers to ("Netflix - Backpack Securities" -> "backpack"). */
+export function issuerOf(text: string): string | null {
+  return ISSUERS.find(([, re]) => re.test(text))?.[0] ?? null;
+}
+
+/**
+ * A non-official token that claims to be a stock is an IMPOSTOR only when the registry
+ * contradicts it: the issuer it names has a different official mint for this stock, or it
+ * names no issuer. When it names an issuer the registry has no token from for this stock,
+ * the registry is silent, so it is UNVERIFIED (e.g. a real issuer token CoinGecko hasn't listed yet).
+ */
+export function impostorOrUnverified(claimedIssuer: string | null, officialIssuerNames: string[]): "IMPOSTOR" | "UNVERIFIED" {
+  if (!claimedIssuer) return "IMPOSTOR";
+  return officialIssuerNames.some((n) => issuerOf(n) === claimedIssuer) ? "IMPOSTOR" : "UNVERIFIED";
+}
+
 /**
  * How strongly does a non-official token claim to be a tokenized stock?
  * - "impostor": it uses the stock's name, an issuer-specific symbol (TSLAX, NVDAON),
@@ -399,7 +426,14 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
       issuerBrand: ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`),
       listedCoin: Boolean(facts.coingeckoCoinId),
     });
-    if (kind === "impostor") {
+    const claimed = issuerOf(facts.name);
+    if (kind === "impostor" && impostorOrUnverified(claimed, official.map((t) => t.issuerName)) === "UNVERIFIED") {
+      f.verdict = "UNVERIFIED";
+      f.headline = `Unverified: ${facts.name} claims an issuer CoinGecko's registry has no ${stock.name} token from.`;
+      f.reasons.push(
+        `CoinGecko lists ${official.length} official ${stock.name} mint(s) on Solana, none from that issuer, so this one can't be confirmed. Prefer a listed one.`,
+      );
+    } else if (kind === "impostor") {
       f.verdict = "IMPOSTOR";
       f.headline = `Impostor: calls itself ${facts.name} (${facts.symbol}) but isn't any official ${stock.name} token.`;
       f.reasons.push(`${stock.name} has ${official.length} official Solana mint(s); this isn't one of them.`);
@@ -457,7 +491,7 @@ async function readTweet(url: string): Promise<{ url: string; author: string | n
   }).catch(() => null);
 }
 
-const SEVERITY: Record<Verdict, number> = { IMPOSTOR: 3, REAL: 2, NOT_A_STOCK: 1, NOT_FOUND: 0 };
+const SEVERITY: Record<Verdict, number> = { IMPOSTOR: 4, UNVERIFIED: 3, REAL: 2, NOT_A_STOCK: 1, NOT_FOUND: 0 };
 
 export async function secondLook(apiKey: string, input: string): Promise<SecondLook> {
   const ctx: Ctx = { key: apiKey, sources: new Set() };

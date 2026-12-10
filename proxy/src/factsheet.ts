@@ -176,6 +176,7 @@ export function keepSupported(text: string, facts: Fact[]): { text: string; drop
 export const VERDICT_LABEL: Record<Verdict, string> = {
   REAL: "Real",
   IMPOSTOR: "Impostor",
+  UNVERIFIED: "Unverified",
   NOT_A_STOCK: "Not a stock",
   NOT_FOUND: "Not found",
 };
