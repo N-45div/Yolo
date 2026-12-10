@@ -44,7 +44,7 @@ export type VerdictCard = {
   attribution: "Data by CoinGecko API";
 };
 
-const SYSTEM = `You write the verdict card for OpenStock, a phone app that checks whether a shared tokenized stock on Solana is the real issuer token.
+const SYSTEM = `You write the verdict card for Yolo, a phone app that checks whether a shared tokenized stock on Solana is the real issuer token.
 
 Rules:
 - Use only the facts provided. Every number you write must appear in a fact; you may round it. Never invent prices, targets or percentages.

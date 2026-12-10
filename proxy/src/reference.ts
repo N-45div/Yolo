@@ -51,7 +51,7 @@ type YahooChart = {
 async function fromYahoo(ticker: string, market: MarketStatus): Promise<OfficialPrice | null> {
   const path = `/v8/finance/chart/${encodeURIComponent(ticker)}?range=10d&interval=1d`;
   const res = await fetch(`https://query1.finance.yahoo.com${path}`, {
-    headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (OpenStock proxy)" },
+    headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (Yolo proxy)" },
   });
   if (!res.ok) return null;
   const r = ((await res.json()) as YahooChart).chart.result?.[0];

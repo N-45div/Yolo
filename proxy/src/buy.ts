@@ -93,7 +93,7 @@ export async function buyQuote(
   // Guard 1: only an official issuer mint for this stock.
   const stock = await getStock(apiKey, stockId);
   const token = solanaTokens(stock).find((t) => t.solanaMint === mint);
-  if (!token) throw new BuyError(`Not an official ${stock.name} token. OpenStock only buys the real mint.`, 409);
+  if (!token) throw new BuyError(`Not an official ${stock.name} token. Yolo only buys the real mint.`, 409);
 
   const quote = await jup<JupQuote>(
     `${JUP}/quote?inputMint=${pay.mint}&outputMint=${mint}&amount=${atoms}` +

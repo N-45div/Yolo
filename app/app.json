@@ -7,9 +7,7 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": [
-        "android.permission.SYSTEM_ALERT_WINDOW"
-      ],
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "package": "xyz.openstock.app",
       "predictiveBackGestureEnabled": false
     },
@@ -21,7 +19,7 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "OpenStock",
+    "name": "Yolo",
     "orientation": "portrait",
     "plugins": [
       [
@@ -44,7 +42,13 @@
       ],
       "expo-status-bar",
       "expo-font",
-      "expo-share-intent"
+      "expo-share-intent",
+      [
+        "./plugins/with-cmake-version",
+        {
+          "version": "4.1.2"
+        }
+      ]
     ],
     "scheme": "openstock",
     "slug": "openstock",

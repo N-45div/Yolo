@@ -10,7 +10,7 @@ export function MarketStatusBanner() {
     return <Text className="text-center text-gray-500">Checking markets…</Text>
   }
   if (error || !data) {
-    return <Text className="text-center text-red-500">Cannot reach the OpenStock server</Text>
+    return <Text className="text-center text-red-500">Cannot reach the Yolo server</Text>
   }
 
   return (

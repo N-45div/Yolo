@@ -16,10 +16,10 @@ export default function LookLayout() {
               foregroundColor={foregroundColor}
               icon="scan-outline"
               tintColor={tintColor}
-              title="OpenStock"
+              title="Yolo"
             />
           ),
-          title: 'OpenStock',
+          title: 'Yolo',
         }}
       />
       <Stack.Screen name="verdict" options={{ title: 'Verdict' }} />

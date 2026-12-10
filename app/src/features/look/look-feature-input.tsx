@@ -32,7 +32,7 @@ export function LookFeatureInput() {
       <View className="gap-2">
         <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50">Second Look</Text>
         <Text className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          Moving from crypto into real stocks onchain? Share any post, link, $TICKER or mint to OpenStock first. We
+          Moving from crypto into real stocks onchain? Share any post, link, $TICKER or mint to Yolo first. We
           check it against the issuers’ official mints, show where it trades vs Wall Street, and only buy the real one.
         </Text>
       </View>

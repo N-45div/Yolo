@@ -31,7 +31,7 @@ export function buildFacts(finding: Finding, gap: StockGap | null, social: XMent
   const add = (text: string, source: string) => facts.push({ id: `F${facts.length + 1}`, text, source });
   const cg = "CoinGecko";
 
-  add(`Second Look result: ${finding.verdict}. ${finding.headline}`, "OpenStock registry check");
+  add(`Second Look result: ${finding.verdict}. ${finding.headline}`, "Yolo registry check");
   const t = finding.token;
   if (t) {
     add(`Shared token: ${t.name} (${t.symbol}), mint ${short(t.mint)}.`, cg);
@@ -73,7 +73,7 @@ export function buildFacts(finding: Finding, gap: StockGap | null, social: XMent
       `${finding.lookalikes.length} other Solana token(s) use this name or ticker, e.g. ${finding.lookalikes[0].name} (${finding.lookalikes[0].symbol}).`,
       cg,
     );
-  for (const r of finding.reasons) add(r, "OpenStock registry check");
+  for (const r of finding.reasons) add(r, "Yolo registry check");
   if (social && social.count > 0) {
     const top = social.top[0];
     add(
@@ -106,7 +106,7 @@ export function buildFacts(finding: Finding, gap: StockGap | null, social: XMent
     }
     if (gap.livePremiumPct != null)
       add(`Token vs live share price: ${gap.livePremiumPct > 0 ? "+" : ""}${gap.livePremiumPct}%.`, `${cg} (computed)`);
-    for (const r of gap.reasons) add(r, "OpenStock gap engine");
+    for (const r of gap.reasons) add(r, "Yolo gap engine");
   }
   return facts;
 }
