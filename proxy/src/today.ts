@@ -8,6 +8,9 @@ import { getStockGap, type StockGap } from "./gap";
 import { listStocks } from "./registry";
 
 const CANDIDATES = 25; // most-traded tokenized stocks to check
+/** Stocks per part. A Worker call may make 50 outbound requests and each stock takes ~4,
+ * so the app fetches /today?part=0..4 in parallel and merges them. */
+export const PART_SIZE = 5;
 const CONCURRENCY = 5;
 const LIMIT = 12;
 
@@ -49,10 +52,15 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R
   return out;
 }
 
-export function getToday(env: { COINGECKO_API_KEY: string; FINNHUB_API_KEY?: string }): Promise<Today> {
-  return memo("today", 5 * MINUTE, async () => {
+export function getToday(
+  env: { COINGECKO_API_KEY: string; FINNHUB_API_KEY?: string },
+  part?: number,
+): Promise<Today> {
+  return memo(`today:${part ?? "all"}`, 5 * MINUTE, async () => {
     const { stocks, sources: listSources } = await listStocks(env.COINGECKO_API_KEY);
-    const gaps = await mapLimit(stocks.slice(0, CANDIDATES), CONCURRENCY, (s) =>
+    const picked =
+      part == null ? stocks.slice(0, CANDIDATES) : stocks.slice(part * PART_SIZE, Math.min((part + 1) * PART_SIZE, CANDIDATES));
+    const gaps = await mapLimit(picked, CONCURRENCY, (s) =>
       getStockGap(env, s.id).catch(() => null),
     );
     const ok = gaps.filter((g): g is StockGap => Boolean(g));

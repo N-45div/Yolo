@@ -130,7 +130,10 @@ app.get("/cg/*", async (c) => {
 // Home screen: liquid stock tokens ranked by how far onchain has moved since the last close.
 app.get("/today", async (c) => {
   try {
-    return c.json(await getToday(c.env));
+    const raw = c.req.query("part");
+    const part = raw == null ? undefined : Number(raw);
+    if (part != null && !(Number.isInteger(part) && part >= 0 && part < 5)) return c.json({ error: "part must be 0-4" }, 400);
+    return c.json(await getToday(c.env, part));
   } catch (e) {
     return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }
