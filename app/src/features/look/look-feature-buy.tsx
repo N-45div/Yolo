@@ -3,7 +3,7 @@ import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@sola
 import { useMutation } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Button } from 'heroui-native/button'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
 import { apiPost } from '@/features/api/api-client'
@@ -16,6 +16,8 @@ import { formatError } from '@/features/wallet/util/format-error'
 
 const AMOUNTS = [0.01, 0.05, 0.1]
 const MAINNET = 'solana:mainnet'
+// Jupiter's transaction carries its own blockhash (~60-90 s); re-quote well before that.
+const QUOTE_MAX_AGE_MS = 20_000
 
 function isCancel(error: unknown) {
   const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : ''
@@ -33,6 +35,8 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
   const { cluster, setCluster } = useAppCluster()
   const [sol, setSol] = useState(AMOUNTS[0])
   const [status, setStatus] = useState<{ kind: 'error' | 'info' | 'done'; text: string; sig?: string } | null>(null)
+  // The signature survives a failed confirmation so the user can still open Solscan.
+  const sentSig = useRef<string | undefined>(undefined)
 
   const quote = useMutation({
     mutationFn: () =>
@@ -53,6 +57,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       setStatus({ kind: 'info', text: 'Approve the swap in your wallet…' })
       const sigBytes = await signAndSendTransaction(tx, context.slot)
       const signature = getBase58Decoder().decode(sigBytes)
+      sentSig.current = signature
       setStatus({ kind: 'info', text: 'Sent. Waiting for confirmation…', sig: signature })
       await confirmSignature({ rpc: mainnetRpc, signature, lastValidBlockHeight: BigInt(q.lastValidBlockHeight) })
       return signature
@@ -61,11 +66,29 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       setStatus({ kind: 'done', text: `Bought ${token.symbol}.`, sig })
       quote.reset()
     },
-    onError: (e) =>
+    onMutate: () => {
+      sentSig.current = undefined
+    },
+    onError: (e) => {
+      // Never resend the same signed swap: the next tap fetches a fresh quote.
+      quote.reset()
       setStatus(
-        isCancel(e) ? { kind: 'info', text: 'Cancelled in the wallet.' } : { kind: 'error', text: formatError(e) },
-      ),
+        isCancel(e)
+          ? { kind: 'info', text: 'Cancelled in the wallet.' }
+          : { kind: 'error', text: formatError(e), sig: sentSig.current },
+      )
+    },
   })
+
+  const onBuy = (q: BuyQuote) => {
+    if (Date.now() - quote.submittedAt > QUOTE_MAX_AGE_MS) {
+      quote.mutate(undefined, {
+        onSuccess: () => setStatus({ kind: 'info', text: 'Price refreshed. Check it and tap Buy again.' }),
+      })
+      return
+    }
+    buy.mutate(q)
+  }
 
   const onMainnet = cluster.id === MAINNET
   const q = quote.data
@@ -132,7 +155,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
           ) : null}
 
           {q ? (
-            <Button isDisabled={buy.isPending} onPress={() => buy.mutate(q)}>
+            <Button isDisabled={buy.isPending} onPress={() => onBuy(q)}>
               {buy.isPending ? 'Working…' : `Buy with wallet`}
             </Button>
           ) : (
