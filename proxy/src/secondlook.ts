@@ -331,6 +331,30 @@ async function resolveTicker(ctx: Ctx, tag: string): Promise<Finding> {
   return f;
 }
 
+/**
+ * How strongly does a non-official token claim to be a tokenized stock?
+ * - "impostor": it uses the stock's name, an issuer-specific symbol (TSLAX, NVDAON),
+ *   or an issuer's brand, and isn't a CoinGecko-listed coin in its own right.
+ * - "ticker": it only shares the plain ticker (e.g. a memecoin called TSLA).
+ * - "none": no stock claim at all.
+ * Pure, so the rules are unit-tested (secondlook.test.ts).
+ */
+export function claimKind(c: {
+  stockMatched: boolean;
+  nameMatch: boolean;
+  issuerSymbol: boolean;
+  issuerBrand: boolean;
+  listedCoin: boolean;
+}): "impostor" | "ticker" | "none" {
+  if (c.stockMatched) {
+    if (c.nameMatch || c.issuerSymbol) return "impostor";
+    if (c.issuerBrand && !c.listedCoin) return "impostor";
+    return "ticker";
+  }
+  // Real projects such as ONDO carry an issuer's name; only unlisted tokens are flagged.
+  return c.issuerBrand && !c.listedCoin ? "impostor" : "none";
+}
+
 async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
   const f = empty("address", address);
   let facts = await tokenFacts(ctx, address);
@@ -367,8 +391,15 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
       return f;
     }
     f.officialToken = official[0] ?? null;
-    const nameClaim = Boolean(byName) || ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`);
-    if (nameClaim) {
+    const kind = claimKind({
+      stockMatched: true,
+      nameMatch: Boolean(byName),
+      // stockForSymbol only resolves a suffixed symbol when an issuer really uses it.
+      issuerSymbol: Boolean(bySymbol) && facts.symbol.toUpperCase() !== stock.ticker.toUpperCase(),
+      issuerBrand: ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`),
+      listedCoin: Boolean(facts.coingeckoCoinId),
+    });
+    if (kind === "impostor") {
       f.verdict = "IMPOSTOR";
       f.headline = `Impostor: calls itself ${facts.name} (${facts.symbol}) but isn't any official ${stock.name} token.`;
       f.reasons.push(`${stock.name} has ${official.length} official Solana mint(s); this isn't one of them.`);
@@ -376,7 +407,15 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
       f.verdict = "NOT_A_STOCK";
       f.headline = `Not ${stock.name} stock: ${facts.symbol} just shares its ticker.`;
     }
-  } else if (ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`)) {
+  } else if (
+    claimKind({
+      stockMatched: false,
+      nameMatch: false,
+      issuerSymbol: false,
+      issuerBrand: ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`),
+      listedCoin: Boolean(facts.coingeckoCoinId),
+    }) === "impostor"
+  ) {
     f.verdict = "IMPOSTOR";
     f.headline = `Impostor: uses a tokenized-stock issuer's brand ("${facts.name}") but isn't a listed stock token.`;
   } else {
