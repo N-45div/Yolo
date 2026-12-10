@@ -38,6 +38,39 @@ export type StockGap = {
 
 export type Fact = { id: string; text: string; source: string }
 
+export type XMentions = {
+  query: string
+  count: number
+  more: boolean
+  top: { url: string; author: string; followers: number | null; likes: number; text: string; at: string }[]
+  source: string
+}
+
+export type TodayRow = {
+  id: string
+  ticker: string
+  name: string
+  image: string | null
+  symbol: string
+  issuerName: string
+  mint: string
+  liquidityUsd: number
+  officialClose: number | null
+  impliedStockPrice: number | null
+  gapPct: number
+  livePremiumPct: number | null
+}
+
+export type Today = {
+  market: { wallStreetOpen: boolean; lastClose: string; nextOpen: string } | null
+  rows: TodayRow[]
+  checked: number
+  generatedAt: string
+  attribution: string
+}
+
+export type Pay = 'SOL' | 'USDC'
+
 export type VerdictCard = {
   verdict: Verdict
   label: string
@@ -50,16 +83,18 @@ export type VerdictCard = {
   writer: { kind: 'ai'; model: string; ms: number } | { kind: 'template'; reason: string }
   secondLook: { input: string; tweet: { url: string; author: string | null; text: string } | null; findings: Finding[] }
   gap: StockGap | null
+  social: XMentions | null
   attribution: string
 }
 
 export type BuyQuote = {
+  pay: Pay
+  inAmount: number
   stock: { id: string; ticker: string; name: string }
   token: { symbol: string; issuerName: string; mint: string }
-  inSol: number
   outTokens: number
   minOutTokens: number
-  priceUsd: { fill: number; coingecko: number; sol: number }
+  priceUsd: { fill: number; coingecko: number; payToken: number }
   deviationPct: number
   priceImpactPct: number
   route: string[]

@@ -9,15 +9,22 @@ import { Linking, Pressable, Text, View } from 'react-native'
 import { apiPost } from '@/features/api/api-client'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { confirmSignature } from '@/features/look/confirm-signature'
-import type { BuyQuote, OfficialToken } from '@/features/look/look-types'
+import type { BuyQuote, OfficialToken, Pay } from '@/features/look/look-types'
 import { LookUiSection } from '@/features/look/ui/look-ui-verdict-card'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 import { formatError } from '@/features/wallet/util/format-error'
 
-const AMOUNTS = [0.01, 0.05, 0.1]
+// Inline colours: uniwind does not apply class names chosen at runtime.
+const BLUE = '#208AEF'
+const GRAY = '#9CA3AF'
+const MUTED = '#6B7280'
+const RED = '#DC2626'
+const GREEN = '#16A34A'
+const AMOUNTS: Record<Pay, number[]> = { SOL: [0.01, 0.05, 0.1], USDC: [5, 10, 25] }
 const MAINNET = 'solana:mainnet'
 // Jupiter's transaction carries its own blockhash (~60-90 s); re-quote well before that.
 const QUOTE_MAX_AGE_MS = 20_000
+const money = (pay: Pay, n: number) => (pay === 'USDC' ? '$' + n : n + ' SOL')
 
 function isCancel(error: unknown) {
   const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : ''
@@ -33,7 +40,8 @@ function isCancel(error: unknown) {
 export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: string }; token: OfficialToken }) {
   const { account, connect, signAndSendTransaction } = useMobileWallet()
   const { cluster, setCluster } = useAppCluster()
-  const [sol, setSol] = useState(AMOUNTS[0])
+  const [pay, setPay] = useState<Pay>('USDC')
+  const [amount, setAmount] = useState(AMOUNTS.USDC[0])
   const [status, setStatus] = useState<{ kind: 'error' | 'info' | 'done'; text: string; sig?: string } | null>(null)
   // The signature survives a failed confirmation so the user can still open Solscan.
   const sentSig = useRef<string | undefined>(undefined)
@@ -44,7 +52,8 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
         stockId: stock.id,
         mint: token.solanaMint,
         user: account!.address,
-        lamports: Math.round(sol * 1e9),
+        pay,
+        amount,
       }),
     onMutate: () => setStatus(null),
     onError: (e) => setStatus({ kind: 'error', text: formatError(e) }),
@@ -117,18 +126,35 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       ) : (
         <View className="gap-3">
           <View className="flex-row gap-2">
-            {AMOUNTS.map((a) => (
+            {(['USDC', 'SOL'] as const).map((p) => (
               <Pressable
-                className={`flex-1 items-center rounded-xl border py-2 ${
-                  a === sol ? 'border-blue-600 bg-blue-50 dark:bg-blue-950' : 'border-gray-300 dark:border-gray-700'
-                }`}
-                key={a}
+                className="rounded-full border px-4 py-1.5"
+                style={{ backgroundColor: p === pay ? BLUE : 'transparent', borderColor: p === pay ? BLUE : GRAY }}
+                key={p}
                 onPress={() => {
-                  setSol(a)
+                  setPay(p)
+                  setAmount(AMOUNTS[p][0])
                   quote.reset()
                 }}
               >
-                <Text className="font-semibold text-gray-900 dark:text-gray-100">{a} SOL</Text>
+                <Text className="font-semibold" style={{ color: p === pay ? '#FFFFFF' : MUTED }}>
+                  Pay with {p}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View className="flex-row gap-2">
+            {AMOUNTS[pay].map((a) => (
+              <Pressable
+                className="flex-1 items-center rounded-xl border py-2"
+                style={{ borderColor: a === amount ? BLUE : GRAY, borderWidth: a === amount ? 2 : 1 }}
+                key={a}
+                onPress={() => {
+                  setAmount(a)
+                  quote.reset()
+                }}
+              >
+                <Text className="font-semibold text-gray-900 dark:text-gray-100">{money(pay, a)}</Text>
               </Pressable>
             ))}
           </View>
@@ -136,10 +162,10 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
           {q ? (
             <View className="gap-1 rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
               <Text className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                {q.inSol} SOL → ~{q.outTokens.toPrecision(4)} {q.token.symbol}
+                {money(q.pay, q.inAmount)} → ~{q.outTokens.toPrecision(4)} {q.token.symbol}
               </Text>
               <Text className="text-sm text-gray-600 dark:text-gray-400">
-                Fill ${q.priceUsd.fill} vs Coingecko ${q.priceUsd.coingecko} ({q.deviationPct > 0 ? '+' : ''}
+                Fill ${q.priceUsd.fill} vs CoinGecko ${q.priceUsd.coingecko} ({q.deviationPct > 0 ? '+' : ''}
                 {q.deviationPct}%) · impact {q.priceImpactPct}%
               </Text>
               <Text className="text-xs text-gray-400">
@@ -148,7 +174,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
               <View className="flex-row items-center gap-1">
                 <Ionicons color="#16A34A" name="shield-checkmark" size={14} />
                 <Text className="text-xs text-green-700 dark:text-green-400">
-                  Official {q.token.issuerName} mint · price checked against Coingecko
+                  Official {q.token.issuerName} mint · price checked against CoinGecko
                 </Text>
               </View>
             </View>
@@ -160,7 +186,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
             </Button>
           ) : (
             <Button isDisabled={quote.isPending} variant="outline" onPress={() => quote.mutate()}>
-              {quote.isPending ? 'Getting a quote…' : `Quote ${sol} SOL of ${token.symbol}`}
+              {quote.isPending ? 'Getting a quote…' : `Quote ${money(pay, amount)} of ${token.symbol}`}
             </Button>
           )}
         </View>
@@ -169,13 +195,8 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       {status ? (
         <View className="gap-1">
           <Text
-            className={`text-sm ${
-              status.kind === 'error'
-                ? 'text-red-600'
-                : status.kind === 'done'
-                  ? 'font-semibold text-green-700 dark:text-green-400'
-                  : 'text-gray-600 dark:text-gray-400'
-            }`}
+            className="text-sm font-medium"
+            style={{ color: status.kind === 'error' ? RED : status.kind === 'done' ? GREEN : MUTED }}
           >
             {status.text}
           </Text>
