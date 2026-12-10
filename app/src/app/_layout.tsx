@@ -53,6 +53,8 @@ function AppTabs() {
       <Tabs.Screen
         name="tools"
         options={{
+          // Template wallet tools stay reachable by route, but aren't part of the product.
+          href: null,
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
           ),

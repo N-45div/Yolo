@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
 
 import { MarketStatusBanner } from '@/features/api/market-status-banner'
+import { LookFeatureToday } from '@/features/look/look-feature-today'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 const EXAMPLES: { label: string; text: string }[] = [
@@ -31,8 +32,8 @@ export function LookFeatureInput() {
       <View className="gap-2">
         <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50">Second Look</Text>
         <Text className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          Saw a stock token in a post? Share it to OpenStock, or paste the post, link, ticker or mint. We check it
-          against the issuers’ official mints before you buy.
+          Moving from crypto into real stocks onchain? Share any post, link, $TICKER or mint to OpenStock first. We
+          check it against the issuers’ official mints, show where it trades vs Wall Street, and only buy the real one.
         </Text>
       </View>
 
@@ -85,7 +86,7 @@ export function LookFeatureInput() {
         </View>
       </View>
 
-      <Text className="text-center text-xs text-gray-400">Data by CoinGecko API</Text>
+      <LookFeatureToday />
     </ShellUiPage>
   )
 }
