@@ -1,4 +1,4 @@
-// Server-side Coingecko client. The API key lives only here (Worker secret), never in the APK.
+// Server-side CoinGecko client. The API key lives only here (Worker secret), never in the APK.
 
 const BASE = "https://pro-api.coingecko.com/api/v3";
 
@@ -53,7 +53,7 @@ export async function cg<T = unknown>(
   } as RequestInit);
 
   if (!res.ok) {
-    throw new UpstreamError(`Coingecko ${res.status} on ${path}`, res.status);
+    throw new UpstreamError(`CoinGecko ${res.status} on ${path}`, res.status);
   }
   const data = (await res.json()) as T;
   return {

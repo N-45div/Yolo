@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { BuyError, buyQuote } from "./buy";
 import { marketStatus } from "./calendar";
+import { getToday } from "./today";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
 import { listStocks, STOCK_ID } from "./registry";
@@ -12,6 +13,7 @@ type Bindings = {
   COINGECKO_API_KEY: string;
   ANTHROPIC_API_KEY: string;
   FINNHUB_API_KEY?: string;
+  MONID_API_KEY?: string;
   APP_ENV?: string;
 };
 
@@ -31,6 +33,7 @@ app.get("/health", (c) =>
     coingeckoKey: Boolean(c.env.COINGECKO_API_KEY),
     anthropicKey: Boolean(c.env.ANTHROPIC_API_KEY),
     finnhubKey: Boolean(c.env.FINNHUB_API_KEY),
+    monidKey: Boolean(c.env.MONID_API_KEY),
     env: c.env.APP_ENV ?? "dev",
   }),
 );
@@ -111,6 +114,15 @@ app.get("/cg/*", async (c) => {
   }
 });
 
+// Home screen: liquid stock tokens ranked by how far onchain has moved since the last close.
+app.get("/today", async (c) => {
+  try {
+    return c.json(await getToday(c.env));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
+  }
+});
+
 // Buy the real token: guarded Jupiter quote + unsigned swap transaction for the wallet to sign.
 app.post("/buy/quote", async (c) => {
   const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
@@ -120,6 +132,8 @@ app.post("/buy/quote", async (c) => {
         stockId: body.stockId,
         mint: body.mint,
         user: body.user,
+        pay: body.pay,
+        amount: body.amount,
         lamports: body.lamports,
       }),
     );

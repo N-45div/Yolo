@@ -10,6 +10,7 @@ import { MINUTE, memo } from "./cache";
 import { buildFacts, keepSupported, unsupportedNumbers, VERDICT_LABEL, type Fact } from "./factsheet";
 import { getStockGap, type StockGap } from "./gap";
 import { secondLook, type Finding, type SecondLook, type Verdict } from "./secondlook";
+import { xMentions, type XMentions } from "./social";
 
 const MODEL = "claude-opus-5-5";
 const AI_TIMEOUT_MS = 8_000;
@@ -38,6 +39,8 @@ export type VerdictCard = {
   validation: { dropped: string[] };
   secondLook: SecondLook;
   gap: StockGap | null;
+  /** Who is pushing a fake on X (IMPOSTOR verdicts only). */
+  social: XMentions | null;
   attribution: "Data by CoinGecko API";
 };
 
@@ -128,14 +131,17 @@ function validated(ai: z.infer<typeof VerdictSchema>, facts: Fact[], fallback: R
 // ---------- entry ----------
 
 export function getVerdict(
-  env: { COINGECKO_API_KEY: string; ANTHROPIC_API_KEY?: string; FINNHUB_API_KEY?: string },
+  env: { COINGECKO_API_KEY: string; ANTHROPIC_API_KEY?: string; FINNHUB_API_KEY?: string; MONID_API_KEY?: string },
   input: string,
 ): Promise<VerdictCard> {
   return memo(`verdict:${input}`, 2 * MINUTE, async () => {
     const look = await secondLook(env.COINGECKO_API_KEY, input);
     const finding = look.findings.find((f) => f.verdict === look.verdict) ?? look.findings[0];
-    const gap = finding.stock ? await getStockGap(env, finding.stock.id).catch(() => null) : null;
-    const facts = buildFacts(finding, gap);
+    const [gap, social] = await Promise.all([
+      finding.stock ? getStockGap(env, finding.stock.id).catch(() => null) : null,
+      finding.verdict === "IMPOSTOR" && finding.token ? xMentions(env.MONID_API_KEY, finding.token.mint) : null,
+    ]);
+    const facts = buildFacts(finding, gap, social);
     const fallback = templateCard(finding, gap);
     const base = {
       verdict: finding.verdict,
@@ -143,6 +149,7 @@ export function getVerdict(
       facts,
       secondLook: look,
       gap,
+      social,
       attribution: "Data by CoinGecko API" as const,
     };
 

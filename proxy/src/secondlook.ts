@@ -1,7 +1,7 @@
 // Second Look: resolve whatever was shared to the real tokenized stock, and
 // flag tokens that borrow a stock's name or an issuer's brand.
 //
-//   REAL         the mint is one Coingecko lists for the stock's issuer
+//   REAL         the mint is one CoinGecko lists for the stock's issuer
 //   IMPOSTOR     claims a stock's name or an issuer brand, but isn't an official mint
 //   NOT_A_STOCK  an ordinary token; safety facts attached
 //   NOT_FOUND    nothing we could look up
@@ -76,7 +76,7 @@ const MAX_PER_KIND = 3;
 const THIN_MARKET_USD = 100_000;
 const num = (v: unknown) => (v == null || v === "" ? null : Number(v));
 
-/** Cached Coingecko call that records its source on every use. 404 becomes null. */
+/** Cached CoinGecko call that records its source on every use. 404 becomes null. */
 async function cgTracked<T>(
   ctx: Ctx,
   ttlMs: number,
@@ -167,7 +167,7 @@ async function safety(ctx: Ctx, mint: string, facts: TokenFacts): Promise<Safety
   if (s.holders != null && s.holders < 100) w.push(`Only ${s.holders} holders.`);
   if (s.top10Pct != null && s.top10Pct > 50) w.push(`Top 10 wallets hold ${s.top10Pct.toFixed(1)}%.`);
   if (s.launchpadGraduated === false) w.push("Still on a launchpad bonding curve.");
-  if (!facts.coingeckoCoinId) w.push("Not listed on Coingecko.");
+  if (!facts.coingeckoCoinId) w.push("Not listed on CoinGecko.");
   if (facts.reserveUsd < 10_000) w.push(`Pool liquidity is only $${facts.reserveUsd.toLocaleString("en-US")}.`);
   return s;
 }
@@ -293,7 +293,7 @@ async function resolveTicker(ctx: Ctx, tag: string): Promise<Finding> {
   const hit = await stockForSymbol(ctx, tag);
   if (!hit) {
     f.verdict = "NOT_A_STOCK";
-    f.headline = `$${tag} isn't a tokenized stock Coingecko tracks.`;
+    f.headline = `$${tag} isn't a tokenized stock CoinGecko tracks.`;
     return f;
   }
   const official = await officialTokens(ctx, hit.stock);

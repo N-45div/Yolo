@@ -4,6 +4,7 @@
 
 import type { StockGap } from "./gap";
 import type { Finding, Verdict } from "./secondlook";
+import type { XMentions } from "./social";
 
 export type Fact = { id: string; text: string; source: string };
 
@@ -25,10 +26,10 @@ const etTime = (iso: string) =>
     minute: "2-digit",
   }) + " ET";
 
-export function buildFacts(finding: Finding, gap: StockGap | null): Fact[] {
+export function buildFacts(finding: Finding, gap: StockGap | null, social: XMentions | null = null): Fact[] {
   const facts: Fact[] = [];
   const add = (text: string, source: string) => facts.push({ id: `F${facts.length + 1}`, text, source });
-  const cg = "Coingecko";
+  const cg = "CoinGecko";
 
   add(`Second Look result: ${finding.verdict}. ${finding.headline}`, "OpenStock registry check");
   const t = finding.token;
@@ -37,8 +38,8 @@ export function buildFacts(finding: Finding, gap: StockGap | null): Fact[] {
     add(`Shared token pool liquidity: ${usd(t.reserveUsd)}; 24h volume ${usd(t.volume24hUsd)}.`, cg);
     add(
       t.coingeckoCoinId
-        ? `Shared token is listed on Coingecko as "${t.coingeckoCoinId}".`
-        : "Shared token is not listed on Coingecko.",
+        ? `Shared token is listed on CoinGecko as "${t.coingeckoCoinId}".`
+        : "Shared token is not listed on CoinGecko.",
       cg,
     );
   }
@@ -62,7 +63,7 @@ export function buildFacts(finding: Finding, gap: StockGap | null): Fact[] {
   }
   for (const w of finding.safety?.warnings ?? []) {
     // Listing and liquidity are already stated by the token facts above.
-    if (t && (w.startsWith("Not listed on Coingecko") || w.startsWith("Pool liquidity"))) continue;
+    if (t && (w.startsWith("Not listed on CoinGecko") || w.startsWith("Pool liquidity"))) continue;
     add(`Safety: ${w}`, `${cg} onchain token info`);
   }
   if (finding.safety?.holders != null && !finding.safety.warnings.some((w) => w.includes("holders")))
@@ -73,6 +74,14 @@ export function buildFacts(finding: Finding, gap: StockGap | null): Fact[] {
       cg,
     );
   for (const r of finding.reasons) add(r, "OpenStock registry check");
+  if (social && social.count > 0) {
+    const top = social.top[0];
+    add(
+      `${social.more ? `${social.count}+` : social.count} X post(s) in the last 24 hours mention this mint` +
+        (top ? `; the most liked is by @${top.author}${top.followers != null ? ` (${top.followers.toLocaleString("en-US")} followers)` : ""}.` : "."),
+      social.source,
+    );
+  }
 
   if (gap) {
     const m = gap.market;

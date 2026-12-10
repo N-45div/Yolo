@@ -1,4 +1,4 @@
-// Stock registry built from Coingecko's RWA endpoints.
+// Stock registry built from CoinGecko's RWA endpoints.
 // For each real stock it lists every issuer's token and its Solana mint.
 // This is the allowlist Second Look uses to tell real tokens from impostors.
 
@@ -59,7 +59,7 @@ const PER_PAGE = 250;
 const MAX_PAGES = 8;
 export const STOCK_ID = /^[a-z0-9-]{1,80}$/;
 
-/** Every tokenized stock Coingecko tracks, sorted by tokenized volume. */
+/** Every tokenized stock CoinGecko tracks, sorted by tokenized volume. */
 export function listStocks(apiKey: string): Promise<{ stocks: StockSummary[]; sources: CgSource[] }> {
   return memo("registry:list", HOUR, async () => {
     const rows: RwaMarketRow[] = [];
