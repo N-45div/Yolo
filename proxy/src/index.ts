@@ -15,6 +15,8 @@ type Bindings = {
   FINNHUB_API_KEY?: string;
   MONID_API_KEY?: string;
   APP_ENV?: string;
+  /** Cloudflare Workers rate limiter (wrangler.toml). Absent in local dev. */
+  LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 };
 
 const ATTRIBUTION = "Data by CoinGecko API";
@@ -26,6 +28,17 @@ function upstreamStatus(e: unknown): 404 | 502 {
 const app = new Hono<{ Bindings: Bindings }>();
 
 app.use("*", cors());
+
+// Routes that spend paid credit (CoinGecko, Anthropic, Monid, Jupiter) are rate limited per IP.
+const LIMITED = /^\/(verdict|second-look|buy\/quote|today|stock)(\/|$)/;
+app.use("*", async (c, next) => {
+  if (c.env.LIMITER && LIMITED.test(c.req.path)) {
+    const ip = c.req.header("cf-connecting-ip") ?? "unknown";
+    const { success } = await c.env.LIMITER.limit({ key: ip });
+    if (!success) return c.json({ error: "Too many requests. Try again in a minute." }, 429);
+  }
+  await next();
+});
 
 app.get("/health", (c) =>
   c.json({
@@ -99,10 +112,10 @@ textRoute("/second-look", (c, text) => secondLook(c.env.COINGECKO_API_KEY, text)
 // Verdict card: Second Look + live gap + a short cited write-up (AI, or template without a key).
 textRoute("/verdict", (c, text) => getVerdict(c.env, text));
 
-// Dev-only passthrough for allowlisted Coingecko paths, handy while building.
-// Disabled in production.
+// Dev-only passthrough for allowlisted CoinGecko paths, handy while building.
+// Only on when APP_ENV is explicitly "dev" (src/dev.ts sets it), never on the Worker.
 app.get("/cg/*", async (c) => {
-  if (c.env.APP_ENV === "production") return c.json({ error: "disabled" }, 404);
+  if (c.env.APP_ENV !== "dev") return c.json({ error: "disabled" }, 404);
   const path = c.req.path.replace(/^\/cg/, "");
   if (!isAllowed(path)) return c.json({ error: "path not allowed" }, 403);
   try {

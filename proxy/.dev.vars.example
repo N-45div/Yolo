@@ -3,3 +3,4 @@ COINGECKO_API_KEY=your-coingecko-analyst-key
 ANTHROPIC_API_KEY=your-anthropic-key
 # Free key from finnhub.io, used only for the real stock's previous close
 FINNHUB_API_KEY=your-finnhub-key
+MONID_API_KEY=your-monid-key   # optional: "pushing this on X" on impostor verdicts

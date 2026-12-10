@@ -4,9 +4,20 @@ compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-APP_ENV = "dev"
+APP_ENV = "production"
+
+# Per-IP limit on routes that spend paid API credit (see src/index.ts).
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60
 
 # Secrets (never in this file):
 #   npx wrangler secret put COINGECKO_API_KEY
 #   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put MONID_API_KEY      (optional: "pushing this on X")
+#   npx wrangler secret put FINNHUB_API_KEY    (optional: official close; Yahoo is the fallback)
 # For local dev, put them in .dev.vars (gitignored). See .dev.vars.example.
