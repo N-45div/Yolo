@@ -3,11 +3,13 @@ import '../global.css'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { AppProviders } from '@/features/core/data-access/app-providers'
+import { ShareIntentRouter } from '@/features/look/share-intent-router'
 import { useTheme } from '@/features/shell/data-access/use-theme'
 
 export default function Layout() {
   return (
     <AppProviders>
+      <ShareIntentRouter />
       <AppTabs />
     </AppProviders>
   )
@@ -31,7 +33,16 @@ function AppTabs() {
       }}
     >
       <Tabs.Screen
-        name="(wallet)"
+        name="(look)"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'scan' : 'scan-outline'} size={size} />
+          ),
+          title: 'Second Look',
+        }}
+      />
+      <Tabs.Screen
+        name="wallet"
         options={{
           tabBarIcon: ({ color, focused, size }) => (
             <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
