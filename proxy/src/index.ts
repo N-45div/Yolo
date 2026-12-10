@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
 import { BuyError, buyQuote } from "./buy";
 import { marketStatus } from "./calendar";
+import { getStockChart } from "./chart";
 import { getToday } from "./today";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
@@ -79,6 +80,17 @@ app.get("/stock/:id", async (c) => {
   if (!STOCK_ID.test(id)) return c.json({ error: "invalid id" }, 400);
   try {
     return c.json(await getStockGap(c.env, id));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
+  }
+});
+
+// Chart: the official token's last 48 hours, in the stock's dollars, against the official close.
+app.get("/stock/:id/chart", async (c) => {
+  const id = c.req.param("id");
+  if (!STOCK_ID.test(id)) return c.json({ error: "invalid id" }, 400);
+  try {
+    return c.json(await getStockChart(c.env, id));
   } catch (e) {
     return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }
