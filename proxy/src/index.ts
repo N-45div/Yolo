@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
+import { BuyError, buyQuote } from "./buy";
 import { marketStatus } from "./calendar";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
@@ -107,6 +108,24 @@ app.get("/cg/*", async (c) => {
     return c.json({ data, source, attribution: ATTRIBUTION });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 502);
+  }
+});
+
+// Buy the real token: guarded Jupiter quote + unsigned swap transaction for the wallet to sign.
+app.post("/buy/quote", async (c) => {
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  try {
+    return c.json(
+      await buyQuote(c.env.COINGECKO_API_KEY, {
+        stockId: body.stockId,
+        mint: body.mint,
+        user: body.user,
+        lamports: body.lamports,
+      }),
+    );
+  } catch (e) {
+    if (e instanceof BuyError) return c.json({ error: e.message, detail: e.detail }, e.status);
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }
 });
 
