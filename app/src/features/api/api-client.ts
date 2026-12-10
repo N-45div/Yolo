@@ -3,16 +3,44 @@
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8787').replace(/\/$/, '')
 
-export async function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message)
+  }
+}
+
+async function request<T>(path: string, init: RequestInit, timeoutMs: number): Promise<T> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    const res = await fetch(`${API_URL}${path}`, { signal: controller.signal })
-    if (!res.ok) throw new Error(`API ${res.status} on ${path}`)
-    return (await res.json()) as T
+    const res = await fetch(`${API_URL}${path}`, { ...init, signal: controller.signal })
+    const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null
+    if (!res.ok) throw new ApiError(body?.error ?? `API ${res.status} on ${path}`, res.status)
+    return body as T
   } finally {
     clearTimeout(timer)
   }
 }
 
-export type MarketStatus = { wallStreetOpen: boolean; solanaOpen: boolean; etTime: string }
+export function apiGet<T>(path: string, timeoutMs = 10_000): Promise<T> {
+  return request<T>(path, {}, timeoutMs)
+}
+
+export function apiPost<T>(path: string, body: unknown, timeoutMs = 20_000): Promise<T> {
+  return request<T>(
+    path,
+    { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    timeoutMs,
+  )
+}
+
+export type MarketStatus = {
+  wallStreetOpen: boolean
+  solanaOpen: boolean
+  lastClose: string
+  lastCloseDate: string
+  nextOpen: string
+}
