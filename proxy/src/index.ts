@@ -4,6 +4,7 @@ import { BuyError, buyQuote } from "./buy";
 import { marketStatus } from "./calendar";
 import { getStockChart } from "./chart";
 import { getToday } from "./today";
+import { checkWallet, cleanMints } from "./wallet";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
 import { listStocks, STOCK_ID } from "./registry";
@@ -31,7 +32,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 app.use("*", cors());
 
 // Routes that spend paid credit (CoinGecko, Anthropic, Monid, Jupiter) are rate limited per IP.
-const LIMITED = /^\/(verdict|second-look|buy\/quote|today|stock)(\/|$)/;
+const LIMITED = /^\/(verdict|second-look|buy\/quote|today|stock|wallet)(\/|$)/;
 app.use("*", async (c, next) => {
   if (c.env.LIMITER && LIMITED.test(c.req.path)) {
     const ip = c.req.header("cf-connecting-ip") ?? "unknown";
@@ -80,6 +81,19 @@ app.get("/stock/:id", async (c) => {
   if (!STOCK_ID.test(id)) return c.json({ error: "invalid id" }, 400);
   try {
     return c.json(await getStockGap(c.env, id));
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
+  }
+});
+
+// Check my wallet: the app sends the mints it holds (not its address); we say which
+// stock tokens among them are real, fake or unverified.
+app.post("/wallet/check", async (c) => {
+  const body = await c.req.json<{ mints?: unknown }>().catch(() => ({}) as { mints?: unknown });
+  const mints = cleanMints(body.mints);
+  if (!mints.length) return c.json({ items: [], checked: 0, unknown: 0, sources: [], attribution: "Data by CoinGecko API" });
+  try {
+    return c.json(await checkWallet(c.env, mints));
   } catch (e) {
     return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }

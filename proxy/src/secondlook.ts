@@ -64,9 +64,9 @@ export type SecondLook = {
   attribution: "Data by CoinGecko API";
 };
 
-type Ctx = { key: string; sources: Set<string> };
+export type Ctx = { key: string; sources: Set<string> };
 
-const ISSUER_BRAND = /x ?stocks?|tokeni[sz]ed|ondo|backpack|securitize|b ?stocks?|dinari|robinhood/i;
+export const ISSUER_BRAND = /x ?stocks?|tokeni[sz]ed|ondo|backpack|securitize|b ?stocks?|dinari|robinhood/i;
 const ISSUER_SUFFIXES = ["ON", "X", "B", "R", "D"];
 const QUOTE_MINTS = new Set([
   "So11111111111111111111111111111111111111112", // SOL
@@ -196,7 +196,7 @@ type SearchResp = {
 
 type Index = { byTicker: Map<string, string>; byName: Map<string, string>; names: [string, string][] };
 
-function stockIndex(key: string): Promise<Index> {
+export function stockIndex(key: string): Promise<Index> {
   return memo("sl:index", HOUR, async () => {
     const { stocks } = await listStocks(key);
     const byTicker = new Map<string, string>();
@@ -269,7 +269,7 @@ function empty(kind: Finding["query"]["kind"], value: string): Finding {
 }
 
 /** Which stock a ticker or token symbol refers to: TSLA, TSLAX, TSLAON... */
-async function stockForSymbol(ctx: Ctx, symbol: string): Promise<{ stock: Stock; exact: SolToken | null } | null> {
+export async function stockForSymbol(ctx: Ctx, symbol: string): Promise<{ stock: Stock; exact: SolToken | null } | null> {
   const idx = await stockIndex(ctx.key);
   const sym = symbol.toUpperCase();
   const direct = idx.byTicker.get(sym);
