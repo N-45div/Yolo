@@ -1,0 +1,169 @@
+import Ionicons from '@expo/vector-icons/Ionicons'
+import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
+import { useMutation } from '@tanstack/react-query'
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { Button } from 'heroui-native/button'
+import { useState } from 'react'
+import { Linking, Pressable, Text, View } from 'react-native'
+
+import { apiPost } from '@/features/api/api-client'
+import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { confirmSignature } from '@/features/look/confirm-signature'
+import type { BuyQuote, OfficialToken } from '@/features/look/look-types'
+import { LookUiSection } from '@/features/look/ui/look-ui-verdict-card'
+import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
+import { formatError } from '@/features/wallet/util/format-error'
+
+const AMOUNTS = [0.01, 0.05, 0.1]
+const MAINNET = 'solana:mainnet'
+
+function isCancel(error: unknown) {
+  const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+  const message = error instanceof Error ? error.message : ''
+  return (
+    code === 'ERROR_ASSOCIATION_CANCELLED' ||
+    message.includes('CancellationException') ||
+    message.includes('Local association cancelled by user') ||
+    message.toLowerCase().includes('declined')
+  )
+}
+
+export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: string }; token: OfficialToken }) {
+  const { account, connect, signAndSendTransaction } = useMobileWallet()
+  const { cluster, setCluster } = useAppCluster()
+  const [sol, setSol] = useState(AMOUNTS[0])
+  const [status, setStatus] = useState<{ kind: 'error' | 'info' | 'done'; text: string; sig?: string } | null>(null)
+
+  const quote = useMutation({
+    mutationFn: () =>
+      apiPost<BuyQuote>('/buy/quote', {
+        stockId: stock.id,
+        mint: token.solanaMint,
+        user: account!.address,
+        lamports: Math.round(sol * 1e9),
+      }),
+    onMutate: () => setStatus(null),
+    onError: (e) => setStatus({ kind: 'error', text: formatError(e) }),
+  })
+
+  const buy = useMutation({
+    mutationFn: async (q: BuyQuote) => {
+      const tx = getTransactionDecoder().decode(getBase64Encoder().encode(q.swapTransaction))
+      const { context } = await mainnetRpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
+      setStatus({ kind: 'info', text: 'Approve the swap in your wallet…' })
+      const sigBytes = await signAndSendTransaction(tx, context.slot)
+      const signature = getBase58Decoder().decode(sigBytes)
+      setStatus({ kind: 'info', text: 'Sent. Waiting for confirmation…', sig: signature })
+      await confirmSignature({ rpc: mainnetRpc, signature, lastValidBlockHeight: BigInt(q.lastValidBlockHeight) })
+      return signature
+    },
+    onSuccess: (sig) => {
+      setStatus({ kind: 'done', text: `Bought ${token.symbol}.`, sig })
+      quote.reset()
+    },
+    onError: (e) =>
+      setStatus(
+        isCancel(e) ? { kind: 'info', text: 'Cancelled in the wallet.' } : { kind: 'error', text: formatError(e) },
+      ),
+  })
+
+  const onMainnet = cluster.id === MAINNET
+  const q = quote.data
+
+  return (
+    <LookUiSection title={`Buy the real ${token.symbol}`}>
+      {!account ? (
+        <Button
+          onPress={() =>
+            connect().catch((e) => {
+              if (!isCancel(e)) setStatus({ kind: 'error', text: formatError(e) })
+            })
+          }
+        >
+          Connect wallet to buy
+        </Button>
+      ) : !onMainnet ? (
+        <View className="gap-2">
+          <Text className="text-sm text-gray-600 dark:text-gray-400">
+            Tokenized stocks live on Solana mainnet. You’re on {cluster.label}.
+          </Text>
+          <Button variant="outline" onPress={() => setCluster(MAINNET as typeof cluster.id)}>
+            Switch to Mainnet
+          </Button>
+        </View>
+      ) : (
+        <View className="gap-3">
+          <View className="flex-row gap-2">
+            {AMOUNTS.map((a) => (
+              <Pressable
+                className={`flex-1 items-center rounded-xl border py-2 ${
+                  a === sol ? 'border-blue-600 bg-blue-50 dark:bg-blue-950' : 'border-gray-300 dark:border-gray-700'
+                }`}
+                key={a}
+                onPress={() => {
+                  setSol(a)
+                  quote.reset()
+                }}
+              >
+                <Text className="font-semibold text-gray-900 dark:text-gray-100">{a} SOL</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          {q ? (
+            <View className="gap-1 rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
+              <Text className="text-base font-semibold text-gray-900 dark:text-gray-100">
+                {q.inSol} SOL → ~{q.outTokens.toPrecision(4)} {q.token.symbol}
+              </Text>
+              <Text className="text-sm text-gray-600 dark:text-gray-400">
+                Fill ${q.priceUsd.fill} vs Coingecko ${q.priceUsd.coingecko} ({q.deviationPct > 0 ? '+' : ''}
+                {q.deviationPct}%) · impact {q.priceImpactPct}%
+              </Text>
+              <Text className="text-xs text-gray-400">
+                Min {q.minOutTokens.toPrecision(4)} {q.token.symbol} · via {q.route.join(' → ')} · Jupiter
+              </Text>
+              <View className="flex-row items-center gap-1">
+                <Ionicons color="#16A34A" name="shield-checkmark" size={14} />
+                <Text className="text-xs text-green-700 dark:text-green-400">
+                  Official {q.token.issuerName} mint · price checked against Coingecko
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {q ? (
+            <Button isDisabled={buy.isPending} onPress={() => buy.mutate(q)}>
+              {buy.isPending ? 'Working…' : `Buy with wallet`}
+            </Button>
+          ) : (
+            <Button isDisabled={quote.isPending} variant="outline" onPress={() => quote.mutate()}>
+              {quote.isPending ? 'Getting a quote…' : `Quote ${sol} SOL of ${token.symbol}`}
+            </Button>
+          )}
+        </View>
+      )}
+
+      {status ? (
+        <View className="gap-1">
+          <Text
+            className={`text-sm ${
+              status.kind === 'error'
+                ? 'text-red-600'
+                : status.kind === 'done'
+                  ? 'font-semibold text-green-700 dark:text-green-400'
+                  : 'text-gray-600 dark:text-gray-400'
+            }`}
+          >
+            {status.text}
+          </Text>
+          {status.sig ? (
+            <Pressable onPress={() => Linking.openURL(`https://solscan.io/tx/${status.sig}`)}>
+              <Text className="text-sm text-blue-600">View on Solscan</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <Text className="text-xs text-gray-400">Information, not advice. You sign every trade in your own wallet.</Text>
+    </LookUiSection>
+  )
+}
