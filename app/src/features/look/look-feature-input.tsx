@@ -1,23 +1,33 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Clipboard from 'expo-clipboard'
 import { useRouter } from 'expo-router'
-import { Button } from 'heroui-native/button'
 import { useState } from 'react'
-import { Pressable, Text, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { MarketStatusBanner } from '@/features/api/market-status-banner'
+import { useMarketStatus } from '@/features/api/use-market-status'
 import { LookFeatureToday } from '@/features/look/look-feature-today'
-import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
+import { C, F, T, YButton } from '@/features/look/ui/yolo'
 
 const EXAMPLES: { label: string; text: string }[] = [
-  { label: 'buy $TSLAX now', text: 'buy $TSLAX now' },
-  { label: 'fake “xStocks” token', text: 'HCGovyz4mrn3RqP7X2qEVHPLfQMU9QmKo4WvgwYmL45Z' },
-  { label: 'aping $AI', text: 'aping $AI' },
-  { label: 'Jupiter link', text: 'https://jup.ag/swap/SOL-Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh' },
+  { label: '$TSLAX', text: 'buy $TSLAX now' },
+  { label: 'a fake xStocks mint', text: 'HCGovyz4mrn3RqP7X2qEVHPLfQMU9QmKo4WvgwYmL45Z' },
+  { label: 'a Jupiter link', text: 'https://jup.ag/swap/SOL-Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh' },
 ]
+
+function LiveDot() {
+  const { data, error } = useMarketStatus()
+  const text = error ? 'Offline' : !data ? '' : data.wallStreetOpen ? 'Wall Street is open' : 'Onchain is live'
+  return (
+    <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
+      <View style={{ backgroundColor: error ? C.fake : C.real, borderRadius: 3, height: 6, width: 6 }} />
+      <Text style={T.small}>{text}</Text>
+    </View>
+  )
+}
 
 export function LookFeatureInput() {
   const router = useRouter()
+  const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
 
   const check = (value: string) => {
@@ -27,66 +37,80 @@ export function LookFeatureInput() {
   }
 
   return (
-    <ShellUiPage>
-      <MarketStatusBanner />
-      <View className="gap-2">
-        <Text className="text-3xl font-bold text-gray-900 dark:text-gray-50">Second Look</Text>
-        <Text className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
-          Moving from crypto into real stocks onchain? Share any post, link, $TICKER or mint to Yolo first. We
-          check it against the issuers’ official mints, show where it trades vs Wall Street, and only buy the real one.
+    <ScrollView
+      contentContainerStyle={{ gap: 28, paddingBottom: 32, paddingHorizontal: 24, paddingTop: insets.top + 14 }}
+      keyboardShouldPersistTaps="handled"
+      style={{ backgroundColor: C.bg, flex: 1 }}
+    >
+      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: 18, letterSpacing: -0.3 }}>yolo</Text>
+        <LiveDot />
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <Text accessibilityRole="header" style={[T.h1, { fontSize: 28, lineHeight: 34 }]}>
+          Is that stock token real?
+        </Text>
+        <Text style={T.body}>
+          Paste a post, link, $TICKER or mint. We check it against CoinGecko’s issuer registry before you buy.
         </Text>
       </View>
 
-      <TextInput
-        autoCapitalize="none"
-        autoCorrect={false}
-        className="min-h-28 rounded-2xl border border-gray-300 p-4 text-base text-gray-900 dark:border-gray-700 dark:text-gray-100"
-        multiline
-        onChangeText={setText}
-        placeholder="Paste a tweet, link, $TICKER or mint address"
-        placeholderTextColor="#9CA3AF"
-        textAlignVertical="top"
-        value={text}
-      />
-
-      <View className="flex-row gap-3">
-        <Button
-          className="flex-1"
-          variant="outline"
-          onPress={async () => {
-            const clip = await Clipboard.getStringAsync()
-            if (clip) setText(clip)
+      <View style={{ gap: 10 }}>
+        <View
+          style={{
+            alignItems: 'center',
+            backgroundColor: C.card,
+            borderColor: C.line,
+            borderRadius: 12,
+            borderWidth: 1,
+            flexDirection: 'row',
+            minHeight: 52,
+            paddingLeft: 16,
+            paddingRight: 4,
           }}
         >
-          <View className="flex-row items-center gap-2">
-            <Ionicons color="#208AEF" name="clipboard-outline" size={18} />
-            <Button.Label>Paste</Button.Label>
-          </View>
-        </Button>
-        <Button className="flex-1" isDisabled={!text.trim()} onPress={() => check(text)}>
-          <View className="flex-row items-center gap-2">
-            <Ionicons color="#fff" name="shield-checkmark-outline" size={18} />
-            <Button.Label>Check it</Button.Label>
-          </View>
-        </Button>
-      </View>
-
-      <View className="gap-2">
-        <Text className="text-xs font-semibold uppercase tracking-wider text-gray-500">Try one</Text>
-        <View className="flex-row flex-wrap gap-2">
-          {EXAMPLES.map((e) => (
-            <Pressable
-              className="rounded-full border border-gray-300 px-3 py-1.5 dark:border-gray-700"
-              key={e.label}
-              onPress={() => check(e.text)}
-            >
-              <Text className="text-sm text-gray-700 dark:text-gray-300">{e.label}</Text>
+          <TextInput
+            accessibilityLabel="What did you see?"
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+            onChangeText={setText}
+            placeholder="$NVDA, a mint, or an x.com link"
+            placeholderTextColor={C.faint}
+            style={{ color: C.ink, flex: 1, fontFamily: F.regular, fontSize: 15, maxHeight: 120, paddingVertical: 14 }}
+            value={text}
+          />
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={async () => {
+              const clip = await Clipboard.getStringAsync()
+              if (clip) setText(clip)
+            }}
+            style={{ justifyContent: 'center', minHeight: 44, paddingHorizontal: 12 }}
+          >
+            <Text style={{ color: C.sub, fontFamily: F.regular, fontSize: 14 }}>{text ? 'Replace' : 'Paste'}</Text>
+          </Pressable>
+        </View>
+        <YButton disabled={!text.trim()} onPress={() => check(text)}>
+          Check it
+        </YButton>
+        <Text style={[T.small, { textAlign: 'center' }]}>Or share any post to Yolo from another app</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
+          <Text style={T.small}>Try</Text>
+          {EXAMPLES.map((e, i) => (
+            <Pressable accessibilityRole="button" hitSlop={8} key={e.label} onPress={() => check(e.text)}>
+              <Text style={[T.small, { color: C.ink, textDecorationLine: 'underline' }]}>
+                {e.label}
+                {i < EXAMPLES.length - 1 ? ',' : ''}
+              </Text>
             </Pressable>
           ))}
         </View>
       </View>
 
       <LookFeatureToday />
-    </ShellUiPage>
+    </ScrollView>
   )
 }

@@ -1,10 +1,10 @@
 import { ActivityIndicator, Text, View } from 'react-native'
-import { Button } from 'heroui-native/button'
 import { useEffect, useState } from 'react'
 
 import { LookFeatureBuy } from '@/features/look/look-feature-buy'
 import { LookUiVerdictCard } from '@/features/look/ui/look-ui-verdict-card'
 import { useVerdict } from '@/features/look/use-verdict'
+import { C, T, YButton } from '@/features/look/ui/yolo'
 import { ShellUiPage } from '@/features/shell/ui/shell-ui-page'
 
 const STEPS = [
@@ -31,9 +31,9 @@ export function LookFeatureVerdict({ q }: { q: string }) {
     return (
       <ShellUiPage centered>
         <View className="items-center gap-4">
-          <ActivityIndicator size="large" />
-          <Text className="text-base text-gray-600 dark:text-gray-400">{STEPS[step]}</Text>
-          <Text className="max-w-72 text-center text-xs text-gray-400" numberOfLines={2}>
+          <ActivityIndicator color={C.ink} size="large" />
+          <Text style={T.bodyInk}>{STEPS[step]}</Text>
+          <Text numberOfLines={2} style={[T.small, { maxWidth: 288, textAlign: 'center' }]}>
             {q}
           </Text>
         </View>
@@ -45,22 +45,29 @@ export function LookFeatureVerdict({ q }: { q: string }) {
     return (
       <ShellUiPage centered>
         <View className="items-center gap-4">
-          <Text className="text-center text-base text-red-600">{error ? error.message : 'No verdict.'}</Text>
-          <Button variant="outline" onPress={() => refetch()}>
-            Try again
-          </Button>
+          <Text style={[T.bodyInk, { color: C.fake, textAlign: 'center' }]}>
+            {error ? error.message : 'No verdict.'}
+          </Text>
+          <View style={{ alignSelf: 'stretch' }}>
+            <YButton onPress={() => refetch()} variant="quiet">
+              Try again
+            </YButton>
+          </View>
         </View>
       </ShellUiPage>
     )
   }
 
   const finding = data.secondLook.findings.find((f) => f.verdict === data.verdict) ?? data.secondLook.findings[0]
-  const canBuy = finding?.stock && finding.officialToken && (data.verdict === 'REAL' || data.verdict === 'IMPOSTOR' || data.verdict === 'UNVERIFIED')
+  const canBuy =
+    finding?.stock &&
+    finding.officialToken &&
+    (data.verdict === 'REAL' || data.verdict === 'IMPOSTOR' || data.verdict === 'UNVERIFIED')
 
   return (
     <ShellUiPage>
       {data.secondLook.tweet ? (
-        <Text className="text-sm italic text-gray-500" numberOfLines={3}>
+        <Text numberOfLines={3} style={[T.small, { fontStyle: 'italic' }]}>
           “{data.secondLook.tweet.text}” — {data.secondLook.tweet.author}
         </Text>
       ) : null}

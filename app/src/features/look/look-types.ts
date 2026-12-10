@@ -102,3 +102,15 @@ export type BuyQuote = {
   lastValidBlockHeight: number
   attribution: string
 }
+
+export type StockChart = {
+  id: string
+  ticker: string
+  symbol: string
+  issuerName: string
+  points: { t: number; price: number }[]
+  officialClose: number | null
+  closeAt: string
+  pool: { address: string; name: string } | null
+  attribution: string
+}

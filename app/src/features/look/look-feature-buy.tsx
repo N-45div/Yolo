@@ -1,8 +1,6 @@
-import Ionicons from '@expo/vector-icons/Ionicons'
 import { getBase58Decoder, getBase64Encoder, getTransactionDecoder } from '@solana/kit'
 import { useMutation } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Button } from 'heroui-native/button'
 import { useRef, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
@@ -10,16 +8,10 @@ import { apiPost } from '@/features/api/api-client'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { confirmSignature } from '@/features/look/confirm-signature'
 import type { BuyQuote, OfficialToken, Pay } from '@/features/look/look-types'
-import { LookUiSection } from '@/features/look/ui/look-ui-verdict-card'
+import { C, F, T, YButton, YRow, YSection } from '@/features/look/ui/yolo'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 import { formatError } from '@/features/wallet/util/format-error'
 
-// Inline colours: uniwind does not apply class names chosen at runtime.
-const BLUE = '#208AEF'
-const GRAY = '#9CA3AF'
-const MUTED = '#6B7280'
-const RED = '#DC2626'
-const GREEN = '#16A34A'
 const AMOUNTS: Record<Pay, number[]> = { SOL: [0.01, 0.05, 0.1], USDC: [5, 10, 25] }
 const MAINNET = 'solana:mainnet'
 // Jupiter's transaction carries its own blockhash (~60-90 s); re-quote well before that.
@@ -103,9 +95,37 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
   const q = quote.data
 
   return (
-    <LookUiSection title={`Buy the real ${token.symbol}`}>
+    <YSection
+      right={
+        account && onMainnet ? (
+          <View style={{ backgroundColor: C.seg, borderRadius: 8, flexDirection: 'row', gap: 2, padding: 2 }}>
+            {(['USDC', 'SOL'] as const).map((p) => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ selected: p === pay }}
+                key={p}
+                onPress={() => {
+                  setPay(p)
+                  setAmount(AMOUNTS[p][0])
+                  quote.reset()
+                }}
+                style={{
+                  backgroundColor: p === pay ? C.card : 'transparent',
+                  borderRadius: 6,
+                  paddingHorizontal: 12,
+                  paddingVertical: 5,
+                }}
+              >
+                <Text style={{ color: p === pay ? C.ink : C.sub, fontFamily: F.regular, fontSize: 13 }}>{p}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : undefined
+      }
+      title={`Buy ${token.symbol}`}
+    >
       {!account ? (
-        <Button
+        <YButton
           onPress={() =>
             connect().catch((e) => {
               if (!isCancel(e)) setStatus({ kind: 'error', text: formatError(e) })
@@ -113,101 +133,102 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
           }
         >
           Connect wallet to buy
-        </Button>
+        </YButton>
       ) : !onMainnet ? (
-        <View className="gap-2">
-          <Text className="text-sm text-gray-600 dark:text-gray-400">
-            Tokenized stocks live on Solana mainnet. You’re on {cluster.label}.
-          </Text>
-          <Button variant="outline" onPress={() => setCluster(MAINNET as typeof cluster.id)}>
+        <View style={{ gap: 10 }}>
+          <Text style={T.rowSub}>Tokenized stocks live on Solana mainnet. You’re on {cluster.label}.</Text>
+          <YButton onPress={() => setCluster(MAINNET as typeof cluster.id)} variant="quiet">
             Switch to Mainnet
-          </Button>
+          </YButton>
         </View>
       ) : (
-        <View className="gap-3">
-          <View className="flex-row gap-2">
-            {(['USDC', 'SOL'] as const).map((p) => (
-              <Pressable
-                className="rounded-full border px-4 py-1.5"
-                style={{ backgroundColor: p === pay ? BLUE : 'transparent', borderColor: p === pay ? BLUE : GRAY }}
-                key={p}
-                onPress={() => {
-                  setPay(p)
-                  setAmount(AMOUNTS[p][0])
-                  quote.reset()
-                }}
-              >
-                <Text className="font-semibold" style={{ color: p === pay ? '#FFFFFF' : MUTED }}>
-                  Pay with {p}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-          <View className="flex-row gap-2">
+        <View style={{ gap: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
             {AMOUNTS[pay].map((a) => (
               <Pressable
-                className="flex-1 items-center rounded-xl border py-2"
-                style={{ borderColor: a === amount ? BLUE : GRAY, borderWidth: a === amount ? 2 : 1 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: a === amount }}
                 key={a}
                 onPress={() => {
                   setAmount(a)
                   quote.reset()
                 }}
+                style={{
+                  alignItems: 'center',
+                  backgroundColor: C.card,
+                  borderColor: a === amount ? C.ink : C.line,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  flex: 1,
+                  height: 44,
+                  justifyContent: 'center',
+                }}
               >
-                <Text className="font-semibold text-gray-900 dark:text-gray-100">{money(pay, a)}</Text>
+                <Text style={{ color: C.ink, fontFamily: F.regular, fontSize: 14 }}>{money(pay, a)}</Text>
               </Pressable>
             ))}
           </View>
 
           {q ? (
-            <View className="gap-1 rounded-xl bg-gray-50 p-3 dark:bg-gray-900">
-              <Text className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                {money(q.pay, q.inAmount)} → ~{q.outTokens.toPrecision(4)} {q.token.symbol}
-              </Text>
-              <Text className="text-sm text-gray-600 dark:text-gray-400">
-                Fill ${q.priceUsd.fill} vs CoinGecko ${q.priceUsd.coingecko} ({q.deviationPct > 0 ? '+' : ''}
-                {q.deviationPct}%) · impact {q.priceImpactPct}%
-              </Text>
-              <Text className="text-xs text-gray-400">
-                Min {q.minOutTokens.toPrecision(4)} {q.token.symbol} · via {q.route.join(' → ')} · Jupiter
-              </Text>
-              <View className="flex-row items-center gap-1">
-                <Ionicons color="#16A34A" name="shield-checkmark" size={14} />
-                <Text className="text-xs text-green-700 dark:text-green-400">
-                  Official {q.token.issuerName} mint · price checked against CoinGecko
-                </Text>
-              </View>
+            <View>
+              <YRow label="You get about" value={`${q.outTokens.toPrecision(4)} ${q.token.symbol}`} />
+              <YRow
+                label="Price vs CoinGecko"
+                value={`$${q.priceUsd.fill} · ${q.deviationPct > 0 ? '+' : ''}${q.deviationPct}%`}
+              />
+              <YRow label="Route" value={`${q.route.join(' → ')} via Jupiter`} />
+              <YRow label="At worst you get" value={`${q.minOutTokens.toPrecision(4)} ${q.token.symbol}`} />
             </View>
           ) : null}
 
-          {q ? (
-            <Button isDisabled={buy.isPending} onPress={() => onBuy(q)}>
-              {buy.isPending ? 'Working…' : `Buy with wallet`}
-            </Button>
-          ) : (
-            <Button isDisabled={quote.isPending} variant="outline" onPress={() => quote.mutate()}>
-              {quote.isPending ? 'Getting a quote…' : `Quote ${money(pay, amount)} of ${token.symbol}`}
-            </Button>
-          )}
+          <Pressable
+            accessibilityRole="button"
+            disabled={q ? buy.isPending : quote.isPending}
+            onPress={() => (q ? onBuy(q) : quote.mutate())}
+            style={({ pressed }) => ({
+              alignItems: 'center',
+              backgroundColor: q ? C.real : C.ink,
+              borderRadius: 999,
+              height: 52,
+              justifyContent: 'center',
+              opacity: pressed || buy.isPending || quote.isPending ? 0.7 : 1,
+            })}
+          >
+            <Text style={{ color: '#FFFFFF', fontFamily: F.medium, fontSize: 16 }}>
+              {q
+                ? buy.isPending
+                  ? 'Working…'
+                  : `Buy ${token.symbol} with ${q.pay}`
+                : quote.isPending
+                  ? 'Getting a price…'
+                  : `Get a price for ${money(pay, amount)}`}
+            </Text>
+          </Pressable>
+          <Text style={[T.tiny, { textAlign: 'center' }]}>
+            Official {token.issuerName} mint only · stops if the price drifts over 3% from CoinGecko
+          </Text>
         </View>
       )}
 
       {status ? (
-        <View className="gap-1">
+        <View style={{ gap: 4 }}>
           <Text
-            className="text-sm font-medium"
-            style={{ color: status.kind === 'error' ? RED : status.kind === 'done' ? GREEN : MUTED }}
+            style={{
+              color: status.kind === 'error' ? C.fake : status.kind === 'done' ? C.real : C.sub,
+              fontFamily: F.regular,
+              fontSize: 14,
+            }}
           >
             {status.text}
           </Text>
           {status.sig ? (
-            <Pressable onPress={() => Linking.openURL(`https://solscan.io/tx/${status.sig}`)}>
-              <Text className="text-sm text-blue-600">View on Solscan</Text>
+            <Pressable accessibilityRole="link" onPress={() => Linking.openURL(`https://solscan.io/tx/${status.sig}`)}>
+              <Text style={[T.row, { textDecorationLine: 'underline' }]}>View on Solscan</Text>
             </Pressable>
           ) : null}
         </View>
       ) : null}
-      <Text className="text-xs text-gray-400">Information, not advice. You sign every trade in your own wallet.</Text>
-    </LookUiSection>
+      <Text style={T.tiny}>Information, not advice. You sign every trade in your own wallet.</Text>
+    </YSection>
   )
 }

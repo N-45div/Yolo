@@ -1,12 +1,20 @@
 import '../global.css'
 
+import { Inter_300Light, Inter_400Regular, Inter_500Medium, useFonts } from '@expo-google-fonts/inter'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { Tabs } from 'expo-router/js-tabs'
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { ShareIntentRouter } from '@/features/look/share-intent-router'
-import { useTheme } from '@/features/shell/data-access/use-theme'
+import { setTheme, useTheme } from '@/features/shell/data-access/use-theme'
+
+// Yolo is designed light-only.
+setTheme('light')
 
 export default function Layout() {
+
+  const [fontsLoaded, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium })
+  // Drawing before Inter loads makes Android keep the fallback font's widths and clip text.
+  if (!fontsLoaded && !fontError) return null
   return (
     <AppProviders>
       <ShareIntentRouter />
@@ -28,7 +36,7 @@ function AppTabs() {
         tabBarInactiveTintColor: mutedColor,
         tabBarStyle: {
           backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E5E7EB',
+          borderTopColor: isDark ? '#1F2937' : '#E7E6E1',
         },
       }}
     >
@@ -36,9 +44,9 @@ function AppTabs() {
         name="(look)"
         options={{
           tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'scan' : 'scan-outline'} size={size} />
+            <Ionicons color={color as string} name={focused ? 'search' : 'search-outline'} size={size} />
           ),
-          title: 'Second Look',
+          title: 'Check',
         }}
       />
       <Tabs.Screen

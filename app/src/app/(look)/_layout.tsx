@@ -1,28 +1,14 @@
 import { Stack } from 'expo-router/stack'
 
 import { useTheme } from '@/features/shell/data-access/use-theme'
-import { ShellUiHeaderTitle } from '@/features/shell/ui/shell-ui-page-header'
 
 export default function LookLayout() {
-  const { foregroundColor, navigationHeaderOptions, tintColor } = useTheme()
+  const { navigationHeaderOptions } = useTheme()
 
   return (
     <Stack screenOptions={{ gestureEnabled: true, ...navigationHeaderOptions }}>
-      <Stack.Screen
-        name="index"
-        options={{
-          headerTitle: () => (
-            <ShellUiHeaderTitle
-              foregroundColor={foregroundColor}
-              icon="scan-outline"
-              tintColor={tintColor}
-              title="Yolo"
-            />
-          ),
-          title: 'Yolo',
-        }}
-      />
-      <Stack.Screen name="verdict" options={{ title: 'Verdict' }} />
+      <Stack.Screen name="index" options={{ headerShown: false, title: 'Yolo' }} />
+      <Stack.Screen name="verdict" options={{ title: '' }} />
     </Stack>
   )
 }
