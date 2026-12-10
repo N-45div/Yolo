@@ -114,3 +114,21 @@ export type StockChart = {
   pool: { address: string; name: string } | null
   attribution: string
 }
+
+export type WalletItem = {
+  mint: string
+  name: string
+  symbol: string
+  verdict: 'REAL' | 'IMPOSTOR' | 'UNVERIFIED'
+  headline: string
+  priceUsd: number | null
+  stock: { id: string; ticker: string; name: string } | null
+  official: { symbol: string; issuerName: string; solanaMint: string } | null
+}
+
+export type WalletCheck = {
+  items: WalletItem[]
+  checked: number
+  unknown: number
+  attribution: string
+}
