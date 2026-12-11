@@ -9,6 +9,10 @@ Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps
 > 📦 **APK:** _GitHub Release link (coming)_
 > 🎬 **Demo video:** _link (coming)_
 
+| Home | Real token | Fake token | Check a wallet |
+|---|---|---|---|
+| <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/real.png" width="200"> | <img src="docs/screenshots/fake.png" width="200"> | <img src="docs/screenshots/wallet.png" width="200"> |
+
 ## The problem, measured
 
 We ran Yolo's checker over the 48 most-traded tokenized stocks with an official Solana mint ([`docs/evidence/fake-sweep.md`](docs/evidence/fake-sweep.md), produced by [`proxy/scripts/sweep.ts`](proxy/scripts/sweep.ts), data by CoinGecko API):
