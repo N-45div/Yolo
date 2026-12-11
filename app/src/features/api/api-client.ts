@@ -1,7 +1,14 @@
-// Talks ONLY to our OpenStock proxy. The app holds no API keys.
-// Set EXPO_PUBLIC_API_URL in app/.env (see .env.example).
+// Talks ONLY to the Yolo proxy. The app holds no API keys.
+// Dev builds use EXPO_PUBLIC_API_URL from app/.env (see .env.example), usually a local proxy.
+// Release builds always use the deployed Worker, unless EXPO_PUBLIC_RELEASE_API_URL overrides it,
+// so a local .env can never ship inside the APK.
+const RELEASE_API_URL = 'https://yolo-proxy.ndivij2004.workers.dev'
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8787').replace(/\/$/, '')
+export const API_URL = (
+  __DEV__
+    ? (process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:8787')
+    : (process.env.EXPO_PUBLIC_RELEASE_API_URL ?? RELEASE_API_URL)
+).replace(/\/$/, '')
 
 export class ApiError extends Error {
   constructor(
