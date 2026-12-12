@@ -59,7 +59,7 @@ function Holding({ h }: { h: WalletHolding }) {
   )
 }
 
-function Summary({ holdings, unchecked }: { holdings: WalletHolding[]; unchecked: number }) {
+function Summary({ holdings, unchecked, unknown }: { holdings: WalletHolding[]; unchecked: number; unknown: number }) {
   const fakes = holdings.filter((h) => h.verdict === 'IMPOSTOR')
   const unverified = holdings.filter((h) => h.verdict === 'UNVERIFIED')
   const real = holdings.filter((h) => h.verdict === 'REAL')
@@ -87,11 +87,17 @@ function Summary({ holdings, unchecked }: { holdings: WalletHolding[]; unchecked
         {real.length
           ? `${real.length} real stock token${real.length === 1 ? '' : 's'} worth ${usd(realValue)}.`
           : 'Real issuer tokens you buy with Yolo show up here.'}
-        {fakes.length ? ' Fakes can’t be redeemed for the stock: swap into the real one.' : ''}
+        {fakes.length ? ' Fakes can’t be redeemed for the stock.' : ''}
       </Text>
       {unchecked ? (
         <Text style={[T.small, { color: C.warn }]}>
           {unchecked} token{unchecked === 1 ? ' wasn’t' : 's weren’t'} checked, so this isn’t the full picture.
+        </Text>
+      ) : null}
+      {unknown ? (
+        <Text style={T.small}>
+          CoinGecko has no data on {unknown} other token{unknown === 1 ? '' : 's'}, so Yolo can’t say what{' '}
+          {unknown === 1 ? 'it is' : 'they are'}.
         </Text>
       ) : null}
     </View>
@@ -120,7 +126,7 @@ function WalletResults({ owner }: { owner: string }) {
   }
   return (
     <View style={{ gap: 20 }}>
-      <Summary holdings={data.holdings} unchecked={data.unchecked} />
+      <Summary holdings={data.holdings} unchecked={data.unchecked} unknown={data.unknown} />
       <View>
         {data.holdings.map((h) => (
           <Holding h={h} key={h.mint} />

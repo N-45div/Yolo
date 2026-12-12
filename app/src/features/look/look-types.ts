@@ -4,6 +4,7 @@ export type Verdict = 'REAL' | 'IMPOSTOR' | 'UNVERIFIED' | 'NOT_A_STOCK' | 'NOT_
 
 export type OfficialToken = {
   coinId: string
+  issuerId: string
   symbol: string
   name: string
   issuerName: string
@@ -22,6 +23,19 @@ export type Finding = {
   safety: { holders: number | null; gtScore: number | null; warnings: string[] } | null
   lookalikes: { mint: string; name: string; symbol: string; reserveUsd: number }[]
   reasons: string[]
+  /** The issuer the shared token names itself after, if any. */
+  claimedIssuer: string | null
+  /** When CoinGecko's issuer list behind this answer was fetched. */
+  registryFetchedAt: string | null
+}
+
+/** What /second-look returns. */
+export type SecondLook = {
+  input: string
+  tweet: { url: string; author: string | null; text: string } | null
+  verdict: Verdict
+  findings: Finding[]
+  attribution: string
 }
 
 export type StockGap = {
@@ -48,29 +62,6 @@ export type XMentions = {
   source: string
 }
 
-export type TodayRow = {
-  id: string
-  ticker: string
-  name: string
-  image: string | null
-  symbol: string
-  issuerName: string
-  mint: string
-  liquidityUsd: number
-  officialClose: number | null
-  impliedStockPrice: number | null
-  gapPct: number
-  livePremiumPct: number | null
-}
-
-export type Today = {
-  market: { wallStreetOpen: boolean; lastClose: string; nextOpen: string } | null
-  rows: TodayRow[]
-  checked: number
-  generatedAt: string
-  attribution: string
-}
-
 export type Pay = 'SOL' | 'USDC'
 
 export type VerdictCard = {
@@ -83,7 +74,7 @@ export type VerdictCard = {
   facts: Fact[]
   factIds: string[]
   writer: { kind: 'ai'; model: string; ms: number } | { kind: 'template'; reason: string }
-  secondLook: { input: string; tweet: { url: string; author: string | null; text: string } | null; findings: Finding[] }
+  secondLook: SecondLook
   gap: StockGap | null
   social: XMentions | null
   attribution: string

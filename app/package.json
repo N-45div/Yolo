@@ -13,10 +13,11 @@
     "lint": "expo lint --fix",
     "lint:check": "expo lint",
     "start": "expo start",
+    "test": "node --import ../proxy/node_modules/tsx/dist/loader.mjs --test test/*.test.ts",
     "web": "expo start --web"
   },
-  "displayName": "OpenStock",
-  "description": "A Solana mobile app template with Expo, React Native, Solana Kit, Mobile Wallet Adapter actions, and Uniwind.",
+  "displayName": "Yolo",
+  "description": "Yolo checks tokenized stock links on Solana and remembers the exact token you chose.",
   "usecase": "Mobile",
   "keywords": [
     "expo",
@@ -29,7 +30,7 @@
     "wallet-ui"
   ],
   "main": "./index.js",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo/metro-runtime": "~58.0.15",

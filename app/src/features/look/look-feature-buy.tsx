@@ -7,6 +7,7 @@ import { Linking, Pressable, Text, View } from 'react-native'
 import { apiPost } from '@/features/api/api-client'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { confirmSignature } from '@/features/look/confirm-signature'
+import { issuerSymbol } from '@/features/look/compare'
 import type { BuyQuote, OfficialToken, Pay } from '@/features/look/look-types'
 import { C, F, T, YButton, YRow, YSection } from '@/features/look/ui/yolo'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
@@ -19,7 +20,14 @@ const MAINNET = 'solana:mainnet'
 const QUOTE_MAX_AGE_MS = 20_000
 const money = (pay: Pay, n: number) => (pay === 'USDC' ? '$' + n : n + ' SOL')
 
-export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: string }; token: OfficialToken }) {
+export function LookFeatureBuy({
+  stock,
+  token,
+}: {
+  stock: { id: string; name: string; ticker: string }
+  token: OfficialToken
+}) {
+  const symbol = issuerSymbol(token.symbol, stock.ticker)
   const { account, connect, signAndSendTransaction } = useMobileWallet()
   const { cluster, setCluster } = useAppCluster()
   const [pay, setPay] = useState<Pay>('USDC')
@@ -54,7 +62,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       return signature
     },
     onSuccess: (sig) => {
-      setStatus({ kind: 'done', text: `Bought ${token.symbol}.`, sig })
+      setStatus({ kind: 'done', text: `Bought ${symbol}.`, sig })
       quote.reset()
     },
     onMutate: () => {
@@ -112,7 +120,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
           </View>
         ) : undefined
       }
-      title={`Buy ${token.symbol}`}
+      title={`Buy ${symbol}`}
     >
       {!account ? (
         <YButton
@@ -161,13 +169,19 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
 
           {q ? (
             <View>
-              <YRow label="You get about" value={`${q.outTokens.toPrecision(4)} ${q.token.symbol}`} />
+              <YRow
+                label="You get about"
+                value={`${q.outTokens.toPrecision(4)} ${issuerSymbol(q.token.symbol, stock.ticker)}`}
+              />
               <YRow
                 label="Price vs CoinGecko"
                 value={`$${q.priceUsd.fill} · ${q.deviationPct > 0 ? '+' : ''}${q.deviationPct}%`}
               />
               <YRow label="Route" value={`${q.route.join(' → ')} via Jupiter`} />
-              <YRow label="At worst you get" value={`${q.minOutTokens.toPrecision(4)} ${q.token.symbol}`} />
+              <YRow
+                label="At worst you get"
+                value={`${q.minOutTokens.toPrecision(4)} ${issuerSymbol(q.token.symbol, stock.ticker)}`}
+              />
             </View>
           ) : null}
 
@@ -188,7 +202,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
               {q
                 ? buy.isPending
                   ? 'Working…'
-                  : `Buy ${token.symbol} with ${q.pay}`
+                  : `Buy ${symbol} with ${q.pay}`
                 : quote.isPending
                   ? 'Getting a price…'
                   : `Get a price for ${money(pay, amount)}`}

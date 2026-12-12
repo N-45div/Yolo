@@ -5,8 +5,10 @@ import { Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useMarketStatus } from '@/features/api/use-market-status'
-import { LookFeatureToday } from '@/features/look/look-feature-today'
+import { LookFeatureMyStocks } from '@/features/look/look-feature-my-stocks'
+import { LookFeatureTwins } from '@/features/look/look-feature-twins'
 import { C, F, T, YButton } from '@/features/look/ui/yolo'
+import { useStockChoices } from '@/features/look/use-stock-choices'
 
 const EXAMPLES: { label: string; text: string }[] = [
   { label: '$TSLAX', text: 'buy $TSLAX now' },
@@ -29,6 +31,7 @@ export function LookFeatureInput() {
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
+  const { choices } = useStockChoices()
 
   const check = (value: string) => {
     const q = value.trim()
@@ -49,10 +52,10 @@ export function LookFeatureInput() {
 
       <View style={{ gap: 10 }}>
         <Text accessibilityRole="header" style={[T.h1, { fontSize: 28, lineHeight: 34 }]}>
-          Is that stock token real?
+          Is this the stock token you think it is?
         </Text>
         <Text style={T.body}>
-          Paste a post, link, $TICKER or mint. We check it against CoinGecko’s issuer registry before you buy.
+          Share a link here, or paste a Solana address. Yolo checks it against CoinGecko’s issuer list before you buy.
         </Text>
       </View>
 
@@ -110,7 +113,7 @@ export function LookFeatureInput() {
         </View>
       </View>
 
-      <LookFeatureToday />
+      {choices.length ? <LookFeatureMyStocks choices={choices} onOpen={check} /> : <LookFeatureTwins />}
     </ScrollView>
   )
 }

@@ -38,10 +38,12 @@ export function useWalletCheck(owner: string | undefined) {
       const mints = [...amounts.keys()].slice(0, MAX_MINTS)
       const items: WalletItem[] = []
       let failed = 0
+      let unknown = 0
       for (let i = 0; i < mints.length; i += BATCH) {
         const part = await apiPost<WalletCheck>('/wallet/check', { mints: mints.slice(i, i + BATCH) }, 60_000)
         items.push(...part.items)
         failed += part.failed ?? 0
+        unknown += part.unknown ?? 0
       }
       const rank = { IMPOSTOR: 0, UNVERIFIED: 1, REAL: 2 }
       items.sort((a, b) => rank[a.verdict] - rank[b.verdict])
@@ -54,6 +56,8 @@ export function useWalletCheck(owner: string | undefined) {
         tokens: amounts.size,
         /** Tokens we could not check: past the cap, or a failed lookup. */
         unchecked: amounts.size - mints.length + failed,
+        /** Tokens CoinGecko has no data on, so we can’t say what they are. */
+        unknown,
         attribution: 'Data by CoinGecko API',
       }
     },
