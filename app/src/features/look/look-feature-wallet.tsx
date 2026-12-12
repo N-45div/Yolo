@@ -10,6 +10,8 @@ import { C, F, hairline, T, TONE, YButton } from '@/features/look/ui/yolo'
 import { useWalletCheck, type WalletHolding } from '@/features/look/use-wallet-check'
 import { useGetPrimarySkrDomain } from '@/features/wallet/data-access/use-get-primary-skr-domain'
 import { useHasSeekerGenesisToken } from '@/features/wallet/data-access/use-has-seeker-genesis-token'
+import { formatError } from '@/features/wallet/util/format-error'
+import { isWalletCancel } from '@/features/wallet/util/is-wallet-cancel'
 
 const usd = (n: number) =>
   '$' + n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 4 : 2, minimumFractionDigits: n < 1 ? 0 : 2 })
@@ -57,7 +59,7 @@ function Holding({ h }: { h: WalletHolding }) {
   )
 }
 
-function Summary({ holdings }: { holdings: WalletHolding[] }) {
+function Summary({ holdings, unchecked }: { holdings: WalletHolding[]; unchecked: number }) {
   const fakes = holdings.filter((h) => h.verdict === 'IMPOSTOR')
   const unverified = holdings.filter((h) => h.verdict === 'UNVERIFIED')
   const real = holdings.filter((h) => h.verdict === 'REAL')
@@ -67,8 +69,12 @@ function Summary({ holdings }: { holdings: WalletHolding[] }) {
     : unverified.length
       ? `${unverified.length} token${unverified.length === 1 ? '' : 's'} we can’t confirm`
       : real.length
-        ? 'Every stock token here is real'
-        : 'No stock tokens yet'
+        ? unchecked
+          ? 'No fakes in what we could check'
+          : 'Every stock token here is real'
+        : unchecked
+          ? 'No stock tokens in what we could check'
+          : 'No stock tokens yet'
   return (
     <View style={{ gap: 6 }}>
       <Text
@@ -83,6 +89,11 @@ function Summary({ holdings }: { holdings: WalletHolding[] }) {
           : 'Real issuer tokens you buy with Yolo show up here.'}
         {fakes.length ? ' Fakes can’t be redeemed for the stock: swap into the real one.' : ''}
       </Text>
+      {unchecked ? (
+        <Text style={[T.small, { color: C.warn }]}>
+          {unchecked} token{unchecked === 1 ? ' wasn’t' : 's weren’t'} checked, so this isn’t the full picture.
+        </Text>
+      ) : null}
     </View>
   )
 }
@@ -109,7 +120,7 @@ function WalletResults({ owner }: { owner: string }) {
   }
   return (
     <View style={{ gap: 20 }}>
-      <Summary holdings={data.holdings} />
+      <Summary holdings={data.holdings} unchecked={data.unchecked} />
       <View>
         {data.holdings.map((h) => (
           <Holding h={h} key={h.mint} />
@@ -150,6 +161,13 @@ export function LookFeatureWallet() {
   const [checking, setChecking] = useState<string | null>(null)
   const owner = checking ?? (account ? String(account.address) : null)
   const otherValid = isAddress(other.trim())
+  const [walletError, setWalletError] = useState<string | null>(null)
+  const runWallet = (action: () => Promise<unknown>) => {
+    setWalletError(null)
+    action().catch((e) => {
+      if (!isWalletCancel(e)) setWalletError(formatError(e))
+    })
+  }
 
   return (
     <ScrollView
@@ -160,8 +178,8 @@ export function LookFeatureWallet() {
       <View style={{ gap: 10 }}>
         <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: 18, letterSpacing: -0.3 }}>Check my wallet</Text>
         <Text style={T.body}>
-          Every stock token you hold, checked against CoinGecko’s issuer registry. Only token addresses leave your
-          phone, never your wallet address.
+          Every stock token you hold, checked against CoinGecko’s issuer registry. Your phone reads the wallet from
+          Solana. Our server only gets token addresses.
         </Text>
       </View>
 
@@ -173,10 +191,11 @@ export function LookFeatureWallet() {
           </Pressable>
         </View>
       ) : account ? (
-        <Connected onDisconnect={() => disconnect().catch(() => undefined)} owner={String(account.address)} />
+        <Connected onDisconnect={() => runWallet(disconnect)} owner={String(account.address)} />
       ) : (
-        <YButton onPress={() => connect().catch(() => undefined)}>Connect wallet</YButton>
+        <YButton onPress={() => runWallet(connect)}>Connect wallet</YButton>
       )}
+      {walletError ? <Text style={[T.rowSub, { color: C.fake }]}>{walletError}</Text> : null}
 
       {owner ? <WalletResults owner={owner} /> : null}
 

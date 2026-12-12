@@ -26,6 +26,8 @@ export type Finding = {
 
 export type StockGap = {
   ticker: string
+  /** The issuer token the price is read from: the most traded one, not always the one checked. */
+  primary: { symbol: string; issuerName: string; solanaMint: string } | null
   market: { wallStreetOpen: boolean; lastClose: string; nextOpen: string }
   official: { close: number; source: { provider: string } } | null
   token: { now: number; atClose: number } | null
@@ -130,5 +132,7 @@ export type WalletCheck = {
   items: WalletItem[]
   checked: number
   unknown: number
+  /** Tokens whose check failed. They must never read as "all clear". */
+  failed: number
   attribution: string
 }

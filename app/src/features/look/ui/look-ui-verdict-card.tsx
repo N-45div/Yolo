@@ -14,12 +14,12 @@ const compactUsd = (n: number) =>
   n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(1)}k` : usd(n, 0)
 export const shortMint = (m: string) => `${m.slice(0, 4)}…${m.slice(-4)}`
 
-export function LookUiStatus({ verdict }: { verdict: Verdict }) {
+export function LookUiStatus({ text, verdict }: { text?: string; verdict: Verdict }) {
   const t = TONE[verdict]
   return (
     <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
       <Ionicons color={t.color} name={t.icon} size={17} />
-      <Text style={{ color: t.color, fontFamily: F.medium, fontSize: 13 }}>{t.text}</Text>
+      <Text style={{ color: t.color, fontFamily: F.medium, fontSize: 13 }}>{text ?? t.text}</Text>
     </View>
   )
 }
@@ -172,6 +172,9 @@ export function LookUiVerdictCard({ card, footer }: { card: VerdictCard; footer?
   const close = card.gap?.official?.close ?? null
   const price = card.gap?.impliedStockPrice ?? chart.data?.points.at(-1)?.price ?? null
   const pct = card.gap?.gapPct ?? null
+  // With only a ticker shared, no token was checked: we're showing which one is official.
+  const statusText = real && finding?.query.kind !== 'address' ? 'The official token' : undefined
+  const priceFrom = card.gap?.primary ?? null
   const lineColor = pct != null ? pctColor(pct) : C.ink
 
   return (
@@ -179,7 +182,7 @@ export function LookUiVerdictCard({ card, footer }: { card: VerdictCard; footer?
       {real && official && finding?.stock ? (
         <View style={{ gap: 18 }}>
           <View style={{ gap: 4 }}>
-            <LookUiStatus verdict={card.verdict} />
+            <LookUiStatus text={statusText} verdict={card.verdict} />
             <Text style={[T.small, { fontSize: 13, marginTop: 6 }]}>
               {official.symbol} · {official.issuerName} · {finding.stock.name}
             </Text>
@@ -203,6 +206,12 @@ export function LookUiVerdictCard({ card, footer }: { card: VerdictCard; footer?
               >
                 {price - close >= 0 ? '+' : '−'}
                 {usd(Math.abs(price - close))} ({pctText(pct)}) <Text style={T.small}>vs Wall Street close</Text>
+              </Text>
+            ) : null}
+            {price != null && priceFrom && priceFrom.solanaMint !== official.solanaMint ? (
+              <Text style={T.small}>
+                Price and chart follow {priceFrom.symbol} ({priceFrom.issuerName}), the most traded {finding.stock.name}{' '}
+                token.
               </Text>
             ) : null}
           </View>

@@ -11,23 +11,13 @@ import type { BuyQuote, OfficialToken, Pay } from '@/features/look/look-types'
 import { C, F, T, YButton, YRow, YSection } from '@/features/look/ui/yolo'
 import { mainnetRpc } from '@/features/wallet/data-access/mainnet-rpc'
 import { formatError } from '@/features/wallet/util/format-error'
+import { isWalletCancel } from '@/features/wallet/util/is-wallet-cancel'
 
 const AMOUNTS: Record<Pay, number[]> = { SOL: [0.01, 0.05, 0.1], USDC: [5, 10, 25] }
 const MAINNET = 'solana:mainnet'
 // Jupiter's transaction carries its own blockhash (~60-90 s); re-quote well before that.
 const QUOTE_MAX_AGE_MS = 20_000
 const money = (pay: Pay, n: number) => (pay === 'USDC' ? '$' + n : n + ' SOL')
-
-function isCancel(error: unknown) {
-  const code = error !== null && typeof error === 'object' && 'code' in error ? String(error.code) : ''
-  const message = error instanceof Error ? error.message : ''
-  return (
-    code === 'ERROR_ASSOCIATION_CANCELLED' ||
-    message.includes('CancellationException') ||
-    message.includes('Local association cancelled by user') ||
-    message.toLowerCase().includes('declined')
-  )
-}
 
 export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: string }; token: OfficialToken }) {
   const { account, connect, signAndSendTransaction } = useMobileWallet()
@@ -74,7 +64,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
       // Never resend the same signed swap: the next tap fetches a fresh quote.
       quote.reset()
       setStatus(
-        isCancel(e)
+        isWalletCancel(e)
           ? { kind: 'info', text: 'Cancelled in the wallet.' }
           : { kind: 'error', text: formatError(e), sig: sentSig.current },
       )
@@ -128,7 +118,7 @@ export function LookFeatureBuy({ stock, token }: { stock: { id: string; name: st
         <YButton
           onPress={() =>
             connect().catch((e) => {
-              if (!isCancel(e)) setStatus({ kind: 'error', text: formatError(e) })
+              if (!isWalletCancel(e)) setStatus({ kind: 'error', text: formatError(e) })
             })
           }
         >

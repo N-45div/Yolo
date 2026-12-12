@@ -15,18 +15,18 @@ Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps
 
 ## The problem, measured
 
-We ran Yolo's checker over the 48 most-traded tokenized stocks with an official Solana mint ([`docs/evidence/fake-sweep.md`](docs/evidence/fake-sweep.md), produced by [`proxy/scripts/sweep.ts`](proxy/scripts/sweep.ts), data by CoinGecko API):
+We ran Yolo's checker over the 47 most-traded tokenized stocks with an official Solana mint on 12 December 2026 ([`docs/evidence/fake-sweep.md`](docs/evidence/fake-sweep.md), produced by [`proxy/scripts/sweep.ts`](proxy/scripts/sweep.ts), data by CoinGecko API):
 
 | | Count |
 |---|---|
-| Official issuer mints | 131 |
-| Look-alike tokens on Solana | 379 |
-| Flagged as fake (they claim the stock's name, an issuer's symbol or an issuer's brand) | 163 |
-| Unverified (they name an issuer that has no listed token for that stock) | 9 |
-| Stocks with at least one fake | 41 of 48 |
+| Official issuer mints | 130 |
+| Look-alike tokens on Solana | 316 |
+| Flagged as fake (they claim the stock's name, an issuer's symbol or an issuer's brand) | 151 |
+| Unverified (they name an issuer that has no listed token for that stock) | 10 |
+| Stocks with at least one fake | 33 of 47 |
 | Look-alikes wrongly called real | 0 |
 
-56,239 wallets hold one of the fakes. One caveat: 47,593 of those hold a single token, "GameStop (GME)", a long-running memecoin that many holders know is not the stock. Leaving it out, about 8,600 wallets hold a fake stock token.
+Added up token by token, the fakes have 53,466 holders. Two caveats: 47,595 of those are in one token, "GameStop (GME)", a long-running memecoin that many holders know is not the stock, which leaves about 5,900. And a wallet holding two fakes is counted twice, so these are holdings, not people.
 
 ## What it does
 
@@ -42,7 +42,7 @@ An AI write-up (Claude) explains the verdict in plain English, citing each numbe
 
 **Buy the real one.** For a real token you can buy with $5–$25 of USDC or 0.01–0.1 SOL. The proxy only quotes a swap when the mint is an official one, and only if Jupiter's price is close to CoinGecko's. The wallet signs and sends; Yolo never holds funds.
 
-**Check my wallet.** Connect your wallet and Yolo lists every stock token you hold: fakes first, then unverified ones, then real ones with their value. The phone reads your token accounts from Solana and sends only the token addresses to the proxy, never your wallet address. You can check any other wallet too, for example a trader's, before you copy them.
+**Check my wallet.** Connect your wallet and Yolo lists every stock token you hold: fakes first, then unverified ones, then real ones with their value. The phone reads your token accounts straight from a Solana RPC and sends only the token addresses to our proxy, which never gets your wallet address. If some tokens could not be checked, the screen says so. You can check any other wallet too, for example a trader's, before you copy them.
 
 The price gap shows where the onchain market prices a stock. It is not a forecast, and nothing in Yolo is financial advice.
 
