@@ -6,7 +6,7 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 APP_ENV = "production"
 # SHA-256 of the release signing certificate (public). Served in /.well-known/assetlinks.json.
-ANDROID_CERT_SHA256 = ""
+ANDROID_CERT_SHA256 = "A4:84:BE:A6:8C:BA:D6:1E:CC:78:75:85:52:D3:98:80:12:68:D6:1D:FE:3F:3D:50:62:4B:12:14:D7:D8:DC:F3"
 
 # The wallet's "who is asking" page, its icon, and the privacy page.
 [assets]
