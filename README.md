@@ -13,7 +13,7 @@ Two tokens on Solana show the problem. Both are called "Tesla (Ondo Tokenized)",
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps track. All code was written during the hackathon (from 1 Dec 2026).
 
-> 📦 **APK:** _GitHub Release link (coming)_
+> 📦 **APK:** [download yolo.apk](https://github.com/N-45div/OpenStock/releases/latest/download/yolo.apk) (Android, [all releases](https://github.com/N-45div/OpenStock/releases))
 > 🎬 **Demo video:** _link (coming)_
 
 | Guess the fake | The fake, next to the one you saved | Save yours with a signature | Another issuer’s token |
