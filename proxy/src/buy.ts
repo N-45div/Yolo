@@ -61,9 +61,17 @@ export type BuyQuote = {
   attribution: "Data by CoinGecko API";
 };
 
+/** Jupiter's reason in plain words. Its raw answer goes in `detail`, never on the screen. */
+export function jupiterError(status: number, body: string): BuyError {
+  const detail = { jupiterStatus: status, body: body.slice(0, 200) };
+  return /NO_ROUTES_FOUND|COULD_NOT_FIND_ANY_ROUTE|TOKEN_NOT_TRADABLE/.test(body)
+    ? new BuyError("Jupiter can't find a trade for this amount right now. The token may have too little liquidity.", 409, detail)
+    : new BuyError("Jupiter didn't answer properly. Nothing was sent. Try again in a moment.", 502, detail);
+}
+
 async function jup<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) });
-  if (!res.ok) throw new BuyError(`Jupiter ${res.status}: ${(await res.text()).slice(0, 200)}`, 502);
+  if (!res.ok) throw jupiterError(res.status, await res.text());
   return (await res.json()) as T;
 }
 
