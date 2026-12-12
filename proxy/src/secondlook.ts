@@ -382,6 +382,147 @@ export function claimKind(c: {
   return c.issuerBrand && !c.listedCoin ? "impostor" : "none";
 }
 
+/** Words too common to say which company a token name means. */
+const GENERIC_WORD = new Set(["american", "bank", "energy", "first", "general", "global", "group", "international", "motors", "national", "technologies", "technology", "united"]);
+
+/**
+ * Does a token's name or symbol really point at this stock, or only resemble it?
+ * "Pepe Gallery Of Meme (PGON)" spells Ondo's P&G symbol by accident, and bridged TRX is
+ * named "TRON" like Tron Inc. Neither is a fake stock. Pure, so it's unit-tested.
+ */
+export function stockSignals(c: {
+  name: string;
+  symbol: string;
+  ticker: string;
+  stockName: string;
+  issuerSymbols: string[];
+  nameIsStock: boolean;
+  listedCoin: boolean;
+}): { nameMatch: boolean; issuerSymbol: boolean } {
+  const sym = c.symbol.toUpperCase();
+  const brand = ISSUER_BRAND.test(`${c.name} ${c.symbol}`);
+  const symbols = c.issuerSymbols.map((s) => s.toUpperCase()).filter((s) => s !== c.ticker);
+  const words = c.name.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean);
+  const company = normaliseName(c.stockName)
+    .split(" ")
+    .find((w) => w.length >= 4 && !GENERIC_WORD.has(w));
+  const namesStock =
+    c.nameIsStock ||
+    words.some((w) => (w === c.ticker && w.length > 1) || symbols.some((s) => w.startsWith(s))) ||
+    (company != null && normaliseName(c.name).split(" ").includes(company));
+  // Issuers write TSLAx and NVDAon. Copying that casing is a claim whatever the name says.
+  const styled = c.symbol.startsWith(c.ticker) && /^[a-z]+$/.test(c.symbol.slice(c.ticker.length));
+  return {
+    // A coin CoinGecko lists in its own right needs more than the same name.
+    nameMatch: c.nameIsStock && (brand || sym.startsWith(c.ticker) || !c.listedCoin),
+    issuerSymbol: symbols.includes(sym) && (styled || namesStock || brand),
+  };
+}
+
+/** A token name with issuer and wrapper words removed: what asset it says it is. */
+export function assetPart(name: string): string {
+  return name
+    .replace(
+      /x ?stocks?|\bstocks?\b|tokeni[sz]ed|securities|backpack|ondo( finance)?|securitize|dinari|robinhood|pre ?stocks?|token/gi,
+      "",
+    )
+    .replace(/[^a-z0-9]+/gi, "")
+    .trim();
+}
+
+const STOCK_LOOK = /x ?stocks?|tokeni[sz]ed|securities/i;
+
+/** Pure: the verdict for a token, given what it claims and the registry's answer. */
+export function tokenVerdict(c: {
+  mint: string;
+  name: string;
+  officialMints: string[];
+  officialIssuerNames: string[];
+  claim: "impostor" | "ticker" | "none";
+  /** False when the token only borrows an issuer's brand and names no stock. */
+  stockMatched: boolean;
+}): Exclude<Verdict, "NOT_FOUND"> {
+  if (c.officialMints.includes(c.mint)) return "REAL";
+  if (c.claim !== "impostor") return "NOT_A_STOCK"; // a memecoin that shares a ticker isn't a stock token
+  if (!c.stockMatched) {
+    // Named after the issuer alone ("xStocks"): it pretends to be the issuer, so it's fake.
+    if (assetPart(c.name).length < 3) return "IMPOSTOR";
+    // Names an asset too ("iShares Brazil ETF - Backpack Securities"): CoinGecko's stock list
+    // may just not cover it (ETFs aren't in it), so it's unverified, not fake.
+    return STOCK_LOOK.test(c.name) ? "UNVERIFIED" : "NOT_A_STOCK";
+  }
+  return impostorOrUnverified(issuerOf(c.name), c.officialIssuerNames);
+}
+
+/** Stocks whose name appears as whole words in a text. Pure. */
+export function mentionedStocks(idx: Pick<Index, "names">, text: string): string[] {
+  const hay = ` ${normaliseName(text.replace(/-/g, " "))} `;
+  return [...new Set(idx.names.filter(([n]) => hay.includes(` ${n} `)).map(([, id]) => id))];
+}
+
+/**
+ * The one place a Solana token is judged. The single check and the wallet check both use it,
+ * so they can't disagree about the same mint.
+ */
+export async function classify(
+  ctx: Ctx,
+  t: { mint: string; name: string; symbol: string; coinId: string | null },
+): Promise<{ verdict: Exclude<Verdict, "NOT_FOUND">; stock: Stock | null; sharesName: boolean }> {
+  const idx = await stockIndex(ctx.key);
+  const listedCoin = Boolean(t.coinId);
+  const nameId = idx.byName.get(normaliseName(t.name));
+  const bySymbol = await stockForSymbol(ctx, t.symbol);
+  const ids = [...new Set([nameId, bySymbol?.stock.id].filter((x): x is string => Boolean(x)))];
+  const stocks = await Promise.all(ids.map((id) => getStock(ctx.key, id)));
+
+  // Real if the mint is official for any stock its name or symbol points to
+  // (two entries can share a name, e.g. SK Hynix).
+  const real = stocks.find((s) => solanaTokens(s).some((o) => o.solanaMint === t.mint));
+  if (real) return { verdict: "REAL", stock: real, sharesName: false };
+
+  // Some official tokens have names that don't parse ("preOPAI", "T-OpenAI"), but CoinGecko's
+  // coin id names the company ("openai-republic-pre-ipo"). Used only to confirm a real mint.
+  if (t.coinId) {
+    const others = mentionedStocks(idx, `${t.name} ${t.coinId}`).filter((id) => !ids.includes(id));
+    for (const id of others.slice(0, 3)) {
+      const stock = await getStock(ctx.key, id);
+      if (solanaTokens(stock).some((o) => o.solanaMint === t.mint)) return { verdict: "REAL", stock, sharesName: false };
+    }
+  }
+
+  const issuerBrand = ISSUER_BRAND.test(`${t.name} ${t.symbol}`);
+  const claims = stocks.map((stock) => ({
+    stock,
+    claim: claimKind({
+      stockMatched: true,
+      ...stockSignals({
+        name: t.name,
+        symbol: t.symbol,
+        ticker: stock.ticker,
+        stockName: stock.name,
+        issuerSymbols: stock.tokens.map((x) => x.symbol),
+        nameIsStock: stock.id === nameId,
+        listedCoin,
+      }),
+      issuerBrand,
+      listedCoin,
+    }),
+  }));
+  const best = claims.find((c) => c.claim === "impostor") ?? claims[0] ?? null;
+  const official = best ? solanaTokens(best.stock) : [];
+  const verdict = tokenVerdict({
+    mint: t.mint,
+    name: t.name,
+    officialMints: official.map((o) => o.solanaMint),
+    officialIssuerNames: official.map((o) => o.issuerName),
+    claim:
+      best?.claim ??
+      claimKind({ stockMatched: false, nameMatch: false, issuerSymbol: false, issuerBrand, listedCoin }),
+    stockMatched: best != null,
+  });
+  return { verdict, stock: best?.stock ?? null, sharesName: best != null && best.stock.id === nameId };
+}
+
 async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
   const f = empty("address", address);
   let facts = await tokenFacts(ctx, address);
@@ -399,61 +540,40 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
   f.token = facts;
   if (facts.mint.endsWith("pump")) f.reasons.push("Created on pump.fun.");
 
-  // Which stock, if any, does this token claim to be?
-  const idx = await stockIndex(ctx.key);
-  const byName = idx.byName.get(normaliseName(facts.name));
-  const bySymbol = await stockForSymbol(ctx, facts.symbol).catch(() => null);
-  const claimedId = byName ?? bySymbol?.stock.id;
+  const { verdict, stock, sharesName } = await classify(ctx, {
+    mint: facts.mint,
+    name: facts.name,
+    symbol: facts.symbol,
+    coinId: facts.coingeckoCoinId,
+  });
+  f.verdict = verdict;
 
-  if (claimedId) {
-    const stock = await getStock(ctx.key, claimedId);
+  if (stock) {
     const official = await officialTokens(ctx, stock);
     f.stock = stockView(stock);
     f.officialTokens = official;
     const match = official.find((t) => t.solanaMint === facts!.mint);
-    if (match) {
-      f.verdict = "REAL";
-      f.officialToken = match;
-      f.headline = `Real: ${match.issuerName}'s official ${stock.name} token.`;
+    f.officialToken = match ?? official[0] ?? null;
+    if (verdict === "REAL") {
+      f.headline = `Real: ${match?.issuerName ?? "an issuer"}'s official ${stock.name} token.`;
       return f;
     }
-    f.officialToken = official[0] ?? null;
-    const kind = claimKind({
-      stockMatched: true,
-      nameMatch: Boolean(byName),
-      // stockForSymbol only resolves a suffixed symbol when an issuer really uses it.
-      issuerSymbol: Boolean(bySymbol) && facts.symbol.toUpperCase() !== stock.ticker.toUpperCase(),
-      issuerBrand: ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`),
-      listedCoin: Boolean(facts.coingeckoCoinId),
-    });
-    const claimed = issuerOf(facts.name);
-    if (kind === "impostor" && impostorOrUnverified(claimed, official.map((t) => t.issuerName)) === "UNVERIFIED") {
-      f.verdict = "UNVERIFIED";
+    if (verdict === "UNVERIFIED") {
       f.headline = `Unverified: ${facts.name} claims an issuer CoinGecko's registry has no ${stock.name} token from.`;
       f.reasons.push(
         `CoinGecko lists ${official.length} official ${stock.name} mint(s) on Solana, none from that issuer, so this one can't be confirmed. Prefer a listed one.`,
       );
-    } else if (kind === "impostor") {
-      f.verdict = "IMPOSTOR";
+    } else if (verdict === "IMPOSTOR") {
       f.headline = `Impostor: calls itself ${facts.name} (${facts.symbol}) but isn't any official ${stock.name} token.`;
       f.reasons.push(`${stock.name} has ${official.length} official Solana mint(s); this isn't one of them.`);
     } else {
-      f.verdict = "NOT_A_STOCK";
-      f.headline = `Not ${stock.name} stock: ${facts.symbol} just shares its ticker.`;
+      f.headline = `Not ${stock.name} stock: ${facts.symbol} just shares its ${sharesName ? "name" : "ticker"}.`;
     }
-  } else if (
-    claimKind({
-      stockMatched: false,
-      nameMatch: false,
-      issuerSymbol: false,
-      issuerBrand: ISSUER_BRAND.test(`${facts.name} ${facts.symbol}`),
-      listedCoin: Boolean(facts.coingeckoCoinId),
-    }) === "impostor"
-  ) {
-    f.verdict = "IMPOSTOR";
+  } else if (verdict === "IMPOSTOR") {
     f.headline = `Impostor: uses a tokenized-stock issuer's brand ("${facts.name}") but isn't a listed stock token.`;
+  } else if (verdict === "UNVERIFIED") {
+    f.headline = `Unverified: ${facts.name} names an issuer, but CoinGecko lists no such stock token.`;
   } else {
-    f.verdict = "NOT_A_STOCK";
     f.headline = `${facts.name} (${facts.symbol}) is not a tokenized stock.`;
   }
   f.safety = await safety(ctx, facts.mint, facts);
@@ -493,6 +613,44 @@ async function readTweet(url: string): Promise<{ url: string; author: string | n
 
 const SEVERITY: Record<Verdict, number> = { IMPOSTOR: 4, UNVERIFIED: 3, REAL: 2, NOT_A_STOCK: 1, NOT_FOUND: 0 };
 
+/**
+ * The verdict for everything that was shared. An address is what you'd actually buy, so once a
+ * post gives one, only addresses decide: "$TSLA is live, buy <some other mint>" must never read
+ * as REAL because the ticker is. Pure, so it's unit-tested.
+ */
+export function overallVerdict(findings: { kind: Finding["query"]["kind"]; verdict: Verdict }[]): Verdict {
+  const addresses = findings.filter((f) => f.kind === "address");
+  return (addresses.length ? addresses : findings).reduce<Verdict>(
+    (v, f) => (SEVERITY[f.verdict] > SEVERITY[v] ? f.verdict : v),
+    "NOT_FOUND",
+  );
+}
+
+/** A post that names a stock but gives some other address: say so, and point to the real token. */
+function flagMismatch(findings: Finding[]) {
+  const addresses = findings.filter((f) => f.query.kind === "address");
+  const named = findings.find((f) => f.query.kind === "ticker" && f.verdict === "REAL" && f.stock);
+  for (const f of addresses) {
+    if (f.verdict !== "NOT_A_STOCK" && f.verdict !== "NOT_FOUND") continue;
+    if (addresses.some((a) => a.verdict === "REAL")) {
+      f.reasons.push("This post also has an official stock token's address. Use only that one.");
+      continue;
+    }
+    if (!named?.stock || f.stock) continue;
+    f.headline = f.token
+      ? `The address in this post is ${f.token.name} (${f.token.symbol}), not ${named.stock.name} stock.`
+      : `This post names ${named.stock.name} stock, but its address isn't a token we can find.`;
+    f.stock = named.stock;
+    f.officialToken = named.officialToken;
+    f.officialTokens = named.officialTokens;
+  }
+  const others = addresses.filter((f) => f.verdict === "NOT_A_STOCK" || f.verdict === "NOT_FOUND").length;
+  if (others)
+    for (const f of addresses)
+      if (f.verdict === "REAL")
+        f.reasons.push("This post has another address that isn't an official stock token. Buy only the mint shown here.");
+}
+
 export async function secondLook(apiKey: string, input: string): Promise<SecondLook> {
   const ctx: Ctx = { key: apiKey, sources: new Set() };
   let parsed = parseInput(input);
@@ -510,8 +668,11 @@ export async function secondLook(apiKey: string, input: string): Promise<SecondL
     }
   }
 
+  // A swap link names the token you pay with too; it isn't what is being checked.
+  const bought = parsed.addresses.filter((a) => !QUOTE_MINTS.has(a));
+  const addresses = bought.length || parsed.tickers.length ? bought : parsed.addresses;
   const findings = await Promise.all([
-    ...parsed.addresses.slice(0, MAX_PER_KIND).map((a) => resolveAddress(ctx, a)),
+    ...addresses.slice(0, MAX_PER_KIND).map((a) => resolveAddress(ctx, a)),
     ...parsed.tickers.slice(0, MAX_PER_KIND).map((t) => resolveTicker(ctx, t)),
   ]);
   if (!findings.length) findings.push(...(await resolveName(ctx, parsed.text)));
@@ -524,11 +685,13 @@ export async function secondLook(apiKey: string, input: string): Promise<SecondL
     findings.push(f);
   }
 
+  flagMismatch(findings);
+
   // Ticker findings for a stock already covered by an address finding add nothing.
   const covered = new Set(findings.filter((f) => f.query.kind === "address" && f.stock).map((f) => f.stock!.id));
   const kept = findings.filter((f) => f.query.kind === "address" || !f.stock || !covered.has(f.stock.id));
 
-  const verdict = kept.reduce<Verdict>((v, f) => (SEVERITY[f.verdict] > SEVERITY[v] ? f.verdict : v), "NOT_FOUND");
+  const verdict = overallVerdict(kept.map((f) => ({ kind: f.query.kind, verdict: f.verdict })));
   return {
     input: input.slice(0, 500),
     tweet,

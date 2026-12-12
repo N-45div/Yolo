@@ -91,7 +91,7 @@ app.get("/stock/:id", async (c) => {
 app.post("/wallet/check", async (c) => {
   const body = await c.req.json<{ mints?: unknown }>().catch(() => ({}) as { mints?: unknown });
   const mints = cleanMints(body.mints);
-  if (!mints.length) return c.json({ items: [], checked: 0, unknown: 0, sources: [], attribution: "Data by CoinGecko API" });
+  if (!mints.length) return c.json({ items: [], checked: 0, unknown: 0, failed: 0, sources: [], attribution: "Data by CoinGecko API" });
   try {
     return c.json(await checkWallet(c.env, mints));
   } catch (e) {

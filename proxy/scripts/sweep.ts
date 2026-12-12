@@ -140,7 +140,7 @@ async function main() {
     `| Ticker squatters (only share the plain ticker; shown as "not a stock") | ${summary.tickerSquatters} |`,
     `| Look-alikes wrongly called REAL | ${summary.wronglyCalledReal} |`,
     `| Stocks with at least one impostor | ${summary.stocksWithImpostors} |`,
-    `| Wallets holding an impostor | ${summary.impostorHolders.toLocaleString("en-US")} |`,
+    `| Holders of impostors, added up per token (a wallet holding two counts twice) | ${summary.impostorHolders.toLocaleString("en-US")} |`,
     "",
     "Liquidity below is CoinGecko's pool reserve. Fakes are often paired with another worthless token, so a fake's reported liquidity can be huge and meaningless; holder counts are the better signal.",
     "",

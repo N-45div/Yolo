@@ -6,23 +6,12 @@
 
 import { MINUTE, memo } from "./cache";
 import { cg } from "./coingecko";
-import { normaliseName } from "./parse";
-import { getStock, solanaTokens, type Stock } from "./registry";
-import {
-  claimKind,
-  impostorOrUnverified,
-  ISSUER_BRAND,
-  issuerOf,
-  stockForSymbol,
-  stockIndex,
-  type Ctx,
-  type Verdict,
-} from "./secondlook";
+import { solanaTokens } from "./registry";
+import { classify, type Ctx, type Verdict } from "./secondlook";
 
 export const MAX_MINTS = 150;
 const CHUNK = 30;
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const STOCK_LOOK = /x ?stocks?|tokeni[sz]ed|securities/i;
 
 type Multi = {
   data: {
@@ -53,41 +42,11 @@ export type WalletCheck = {
   checked: number;
   /** Mints CoinGecko knows nothing about (not counted as stock tokens). */
   unknown: number;
+  /** Tokens whose registry lookup failed. Reported, so a failed check never looks like a clean one. */
+  failed: number;
   sources: string[];
   attribution: "Data by CoinGecko API";
 };
-
-/** Pure: the verdict for a held token, given what it claims and the registry's answer. */
-export function walletVerdict(c: {
-  mint: string;
-  name: string;
-  officialMints: string[];
-  officialIssuerNames: string[];
-  claim: "impostor" | "ticker" | "none";
-  /** False when the token only borrows an issuer's brand and names no stock. */
-  stockMatched: boolean;
-}): WalletItem["verdict"] | null {
-  if (c.officialMints.includes(c.mint)) return "REAL";
-  if (c.claim !== "impostor") return null; // a memecoin that shares a ticker isn't a stock token
-  if (!c.stockMatched) {
-    // Named after the issuer alone ("xStocks"): it pretends to be the issuer, so it's fake.
-    // Names an asset too ("iShares Brazil ETF - Backpack Securities"): CoinGecko's stock list
-    // may just not cover it (ETFs aren't in it), so it's unverified, not fake.
-    return assetPart(c.name).length >= 3 ? "UNVERIFIED" : "IMPOSTOR";
-  }
-  return impostorOrUnverified(issuerOf(c.name), c.officialIssuerNames);
-}
-
-/** A token name with issuer and wrapper words removed: what asset it says it is. */
-export function assetPart(name: string): string {
-  return name
-    .replace(
-      /x ?stocks?|\bstocks?\b|tokeni[sz]ed|securities|backpack|ondo( finance)?|securitize|dinari|robinhood|pre ?stocks?|token/gi,
-      "",
-    )
-    .replace(/[^a-z0-9]+/gi, "")
-    .trim();
-}
 
 export function cleanMints(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
@@ -120,64 +79,24 @@ export function checkWallet(
   return memo(`wallet:${[...mints].sort().join(",")}`, 2 * MINUTE, async () => {
     const ctx: Ctx = { key, sources: new Set() };
     const tokens = await names(key, mints, ctx.sources);
-    const idx = await stockIndex(key);
     const items: WalletItem[] = [];
+    let failed = 0;
 
     for (const t of tokens) {
       const a = t.attributes;
-      const sym = a.symbol.toUpperCase();
-      const nameId = idx.byName.get(normaliseName(a.name));
-      const bySymbol = await stockForSymbol(ctx, a.symbol).catch(() => null);
-      const ids = [
-        ...new Set(
-          [nameId, bySymbol?.stock.id].filter((x): x is string => Boolean(x)),
-        ),
-      ];
-      const candidates = (
-        await Promise.all(ids.map((id) => getStock(key, id).catch(() => null)))
-      ).filter((x): x is Stock => x != null);
-      // Real if the mint is official for any stock its name or symbol points to
-      // (two entries can share a name, e.g. SK Hynix).
-      const realStock =
-        candidates.find((c) =>
-          solanaTokens(c).some((o) => o.solanaMint === a.address),
-        ) ?? null;
-      const brand = ISSUER_BRAND.test(`${a.name} ${a.symbol}`);
-      const listedCoin = Boolean(a.coingecko_coin_id);
-
-      // A name match alone isn't a stock claim (bridged TRX is named "TRON", like Tron Inc):
-      // it also needs a symbol built on the ticker, or an issuer's brand.
-      const nameStock = candidates.find((c) => c.id === nameId) ?? null;
-      const nameMatch =
-        nameStock != null && (brand || sym.startsWith(nameStock.ticker));
-      const stock: Stock | null =
-        realStock ?? bySymbol?.stock ?? (nameMatch ? nameStock : null);
-      // With no stock named, only a stock-token look ("xStock", "Tokenized", "Securities") counts,
-      // so the ONDO governance token isn't called a fake stock.
-      if (!stock && !(STOCK_LOOK.test(`${a.name} ${a.symbol}`) && !listedCoin))
-        continue;
-
-      const official = stock ? solanaTokens(stock) : [];
-      const claim = claimKind({
-        stockMatched: Boolean(stock),
-        nameMatch,
-        issuerSymbol:
-          bySymbol != null &&
-          stock?.id === bySymbol.stock.id &&
-          sym !== stock.ticker,
-        issuerBrand: brand,
-        listedCoin,
-      });
-      const verdict = walletVerdict({
+      const judged = await classify(ctx, {
         mint: a.address,
         name: a.name,
-        officialMints: official.map((o) => o.solanaMint),
-        officialIssuerNames: official.map((o) => o.issuerName),
-        claim,
-        stockMatched: Boolean(stock),
-      });
-      if (!verdict) continue;
-
+        symbol: a.symbol,
+        coinId: a.coingecko_coin_id,
+      }).catch(() => null);
+      if (!judged) {
+        failed++;
+        continue;
+      }
+      const { verdict, stock } = judged;
+      if (verdict === "NOT_A_STOCK") continue;
+      const official = stock ? solanaTokens(stock) : [];
       const match = official.find((o) => o.solanaMint === a.address);
       const alt = official[0] ?? null;
       const stockName = stock?.name ?? "a stock";
@@ -220,6 +139,7 @@ export function checkWallet(
       items,
       checked: mints.length,
       unknown: mints.length - tokens.length,
+      failed,
       sources: [...ctx.sources],
       attribution: "Data by CoinGecko API" as const,
     };
