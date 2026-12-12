@@ -2,14 +2,15 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#15161A",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
       "package": "xyz.openstock.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1
     },
     "experiments": {
       "reactCompiler": true,
@@ -37,7 +38,7 @@
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#FAFAF8"
         }
       ],
       "expo-status-bar",
@@ -48,11 +49,13 @@
         {
           "version": "4.1.2"
         }
-      ]
+      ],
+      "./plugins/with-release-signing"
     ],
     "scheme": "openstock",
     "slug": "openstock",
     "userInterfaceStyle": "light",
+    "version": "1.0.0",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"

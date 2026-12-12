@@ -11,7 +11,9 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const identity: AppIdentity = { name: 'Yolo', uri: 'openstock://app' }
+// Shown by the wallet when connecting. The site serves the icon and /.well-known/assetlinks.json,
+// which lets wallets confirm the request really comes from this app.
+const identity: AppIdentity = { icon: 'icon.png', name: 'Yolo', uri: 'https://yolo-proxy.ndivij2004.workers.dev' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

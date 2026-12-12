@@ -11,7 +11,6 @@ import { setTheme, useTheme } from '@/features/shell/data-access/use-theme'
 setTheme('light')
 
 export default function Layout() {
-
   const [fontsLoaded, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium })
   // Drawing before Inter loads makes Android keep the fallback font's widths and clip text.
   if (!fontsLoaded && !fontError) return null
@@ -56,26 +55,6 @@ function AppTabs() {
             <Ionicons color={color as string} name={focused ? 'wallet' : 'wallet-outline'} size={size} />
           ),
           title: 'Wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="tools"
-        options={{
-          // Template wallet tools stay reachable by route, but aren't part of the product.
-          href: null,
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'construct' : 'construct-outline'} size={size} />
-          ),
-          title: 'Tools',
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          tabBarIcon: ({ color, focused, size }) => (
-            <Ionicons color={color as string} name={focused ? 'settings' : 'settings-outline'} size={size} />
-          ),
-          title: 'Settings',
         }}
       />
     </Tabs>
