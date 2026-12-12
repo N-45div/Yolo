@@ -16,9 +16,9 @@ Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps
 > 📦 **APK:** _GitHub Release link (coming)_
 > 🎬 **Demo video:** _link (coming)_
 
-| Home | Real token | Fake token | Check a wallet |
+| Guess the fake | The fake, next to the one you saved | Save yours with a signature | Another issuer’s token |
 |---|---|---|---|
-| <img src="docs/screenshots/home.png" width="200"> | <img src="docs/screenshots/real.png" width="200"> | <img src="docs/screenshots/fake.png" width="200"> | <img src="docs/screenshots/wallet.png" width="200"> |
+| <img src="docs/screenshots/home.png" width="200" alt="Guess the fake"> | <img src="docs/screenshots/fake.png" width="200" alt="The fake, next to the one you saved"> | <img src="docs/screenshots/remember.png" width="200" alt="Save yours with a signature"> | <img src="docs/screenshots/other-issuer.png" width="200" alt="Another issuer’s token"> |
 
 ## The problem, measured
 
