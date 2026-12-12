@@ -1,8 +1,15 @@
 # Yolo
 
-**Is that stock token real? Paste it, share it, or check your whole wallet. Yolo checks every token against CoinGecko's issuer registry, shows the real one with its 24/7 price next to Wall Street's last close, and lets you buy the real one with your Solana wallet.**
+**Is this the stock token you think it is? Share a link to Yolo and it compares the whole address with CoinGecko's issuer list. Save the token you use by signing with your wallet, and Yolo tells you when a link points to a different one.**
 
-Tokenized stocks on Solana (xStocks' TSLAx, Backpack's NVDA, Ondo's AAPLon and others) trade around the clock. So do the fakes. A cashtag on X or Telegram usually points at a token that copies a real one's name and ticker, and nothing in a wallet or a swap screen tells you which one is official.
+You already own a little tokenized Tesla. Someone in a Telegram group posts a swap link for "TSLAon". The name is right, the symbol is right, and even the end of the address looks right. Is it the token you bought last week?
+
+Two tokens on Solana show the problem. Both are called "Tesla (Ondo Tokenized)", both use the symbol TSLAon, and both addresses end in `ondo`:
+
+| | Address |
+|---|---|
+| Issued by Ondo Finance | `KeGv7bsfR4MheC1CkmnAVceoApjrkvBhHYjWb67ondo` |
+| Fake | `aRBpufBF1SNxwj8SiEs2GqNcKbJ8KeisNvrXXJcondo` |
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps track. All code was written during the hackathon (from 1 Dec 2026).
 
@@ -30,21 +37,37 @@ Added up token by token, the fakes have 53,466 holders. Two caveats: 47,595 of t
 
 ## What it does
 
-**Check a token.** Paste a $TICKER, a mint, an x.com post or a Jupiter link, or share a post into Yolo from any app. Yolo finds which stock the token claims to be and compares its mint with every issuer's official mint in CoinGecko's registry. The answer is one of:
-- **Real token:** the official mint of a listed issuer. You see its price now, the change against Wall Street's last close, and a 48-hour onchain chart with the official close as a dotted line.
-- **Fake:** it uses a stock's name, an issuer's symbol or an issuer's brand, but it is not an official mint. Yolo shows the real one next to it, and, when there is data, who is pushing it on X.
-- **Unverified:** it names an issuer (for example Backpack) that CoinGecko lists no token from for that stock. Yolo can't confirm or refute it, and says so instead of calling it fake.
+**1. Check a link.** Share a post or a swap link into Yolo from any app, or paste a $TICKER, an address or an x.com post. Yolo finds which stock the token claims to be and compares its address with every official one. The answer is one of:
+- **Real token:** the address belongs to a listed issuer. Yolo names the issuer.
+- **Fake:** it uses a stock's name, an issuer's symbol or an issuer's brand, but its address is not an official one. Yolo puts the two full addresses next to each other and marks the part they share.
+- **Unverified:** it names an issuer that CoinGecko lists no token from for that stock. Yolo can't confirm or refute it, and says so instead of calling it fake.
 - **Not a stock token:** it only shares a ticker, like a memecoin.
 
-An AI write-up (Claude) explains the verdict in plain English, citing each number. If the AI is unavailable, a template writes the same facts.
+If someone shares only a ticker, no address was checked, so Yolo lists every issuer's official token instead of calling anything real.
 
-**Moving now.** The home screen lists the official tokens whose onchain price has moved furthest from Wall Street's last close, checked across 25 popular stocks.
+**2. Remember your token.** Most big stocks have several genuine tokens on Solana from different issuers, and they are separate tokens. On a real token, tap "Sign my choice". Your wallet signs a readable message with the stock, the issuer and the full address. It is not a transaction and has no fee. The phone checks the signature, keeps the record on the phone, and checks the signature again whenever it loads it. From then on, every link for that stock is also compared with your choice:
+- the same address: "This is the one you saved"
+- another issuer's genuine token: "Not the one you saved"
+- a fake: "Not the one you saved", next to the real one
 
-**Buy the real one.** For a real token you can buy with $5–$25 of USDC or 0.01–0.1 SOL. The proxy only quotes a swap when the mint is an official one, and only if Jupiter's price is close to CoinGecko's. The wallet signs and sends; Yolo never holds funds.
+CoinGecko still decides what is official. Your choice only says which official token is yours.
 
-**Check my wallet.** Connect your wallet and Yolo lists every stock token you hold: fakes first, then unverified ones, then real ones with their value. The phone reads your token accounts straight from a Solana RPC and sends only the token addresses to our proxy, which never gets your wallet address. If some tokens could not be checked, the screen says so. You can check any other wallet too, for example a trader's, before you copy them.
+**3. Check a wallet.** Connect your wallet and Yolo lists every stock token you hold, fakes first. The phone reads your token accounts straight from Solana and sends only the token addresses to our proxy, which never gets your wallet address. If some tokens could not be checked, the screen says so. You can check any other wallet too.
+
+**Market details** sit one tap below a real token: its price now, the change since Wall Street's last close, a 48-hour onchain chart, and a small buy ($5–$25 of USDC or 0.01–0.1 SOL). The proxy only quotes a swap for an official address, and only if Jupiter's price is close to CoinGecko's. Your wallet signs and sends; Yolo never holds funds.
+
+The verdict comes from fixed rules and arrives first, in about a second. After it, an AI write-up (Claude) explains the sourced facts in plain English. The AI never decides what is real. If it is unavailable, a template writes the same facts.
 
 The price gap shows where the onchain market prices a stock. It is not a forecast, and nothing in Yolo is financial advice.
+
+## Try it in a minute
+
+You need an Android phone or emulator and any Mobile Wallet Adapter wallet. An empty one is fine.
+
+1. On the home screen, guess which of the two Teslas is real, then tap **See the full check**.
+2. Tap **Open the official one ›**, then **Connect wallet**, then **Sign my choice**.
+3. Tap **Try it on** another issuer's Tesla. Yolo says it is genuine, but not the one you saved.
+4. Go back to the home screen: your Tesla is under **My stocks**.
 
 ## How CoinGecko API is used
 
@@ -71,10 +94,11 @@ The API key lives only in the proxy (a Cloudflare Worker secret). The proxy forw
 ## How Solana Mobile is used
 
 - **Scaffolded** with `npx solana-mobile create` (template `expo-kit-wallet`), built with Expo and React Native for Android and Seeker.
-- **Mobile Wallet Adapter** through `@wallet-ui/react-native-kit` and `@solana/kit`: connect, then sign and send the Jupiter swap for "Buy the real one" from the APK.
+- **Mobile Wallet Adapter** through `@wallet-ui/react-native-kit` and `@solana/kit`: connect, sign a message to remember a stock token (works with an empty wallet), and sign and send the Jupiter swap for a buy. The signature is verified on the phone with Ed25519.
+- **Wallet identity:** the app identifies itself to wallets with an https address that serves its icon, a [privacy page](https://yolo-proxy.ndivij2004.workers.dev/privacy) and `/.well-known/assetlinks.json`.
 - **Check my wallet** reads the connected wallet's token accounts (Token and Token-2022 programs) straight from Solana on the phone.
 - **Seeker features:** the wallet screen shows your `.skr` name instead of an address, and a "Seeker verified" badge when the wallet holds a Seeker Genesis Token.
-- **Android share sheet** (`expo-share-intent`): share a post from X or Telegram into Yolo to check it.
+- **Android share sheet** (`expo-share-intent`): share a post or a swap link from X, Telegram or a browser into Yolo to check it. This is the main way in: the check happens between seeing a link and opening it.
 
 ## How it's built
 
@@ -84,7 +108,7 @@ The API key lives only in the proxy (a Cloudflare Worker secret). The proxy forw
 | `proxy/` | The backend (Hono on Cloudflare Workers). It holds the keys, calls CoinGecko, Finnhub, Jupiter and Claude, and makes the verdicts |
 | `docs/evidence/` | The fake-token sweep |
 
-The app talks only to the proxy. Proxy routes: `/verdict`, `/today`, `/stock/:id`, `/stock/:id/chart`, `/buy/quote`, `/wallet/check`, `/market-status`, `/health`.
+The app talks only to the proxy. Proxy routes: `/second-look` (the quick address check is `view=identity`), `/verdict`, `/stock/:id`, `/stock/:id/chart`, `/buy/quote`, `/wallet/check`, `/market-status`, `/health`.
 
 ## Setup
 
@@ -120,4 +144,5 @@ Release builds always call the deployed Worker, so a local `.env` never ships in
 
 - A token is "real" only if CoinGecko's registry lists its mint. A new official token that CoinGecko hasn't listed yet shows as unverified.
 - CoinGecko's stock list doesn't cover ETFs, so issuer ETF tokens show as unverified.
-- Check my wallet looks at the first 150 tokens in a wallet.
+- Check my wallet looks at the first 300 tokens in a wallet, and says how many it left out.
+- Saved stocks stay on one phone. They are not backed up or synced.
