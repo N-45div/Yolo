@@ -19,7 +19,7 @@ const env: Record<string, string> = { APP_ENV: "dev", ...loadDevVars() };
 const port = Number(process.env.PORT ?? 8787);
 
 serve({ fetch: (req) => app.fetch(req, env), port, hostname: "0.0.0.0" }, () => {
-  console.log(`OpenStock proxy on http://localhost:${port}`);
+  console.log(`Yolo proxy on http://localhost:${port}`);
   // Load the stock registry up front so the first Second Look isn't slow.
   if (env.COINGECKO_API_KEY)
     listStocks(env.COINGECKO_API_KEY).then(

@@ -3,7 +3,6 @@ import { cors } from "hono/cors";
 import { BuyError, buyQuote } from "./buy";
 import { marketStatus } from "./calendar";
 import { getStockChart } from "./chart";
-import { getToday } from "./today";
 import { checkWallet, cleanMints } from "./wallet";
 import { cg, isAllowed, UpstreamError } from "./coingecko";
 import { getStockGap } from "./gap";
@@ -17,6 +16,8 @@ type Bindings = {
   FINNHUB_API_KEY?: string;
   MONID_API_KEY?: string;
   APP_ENV?: string;
+  /** SHA-256 of the app's release certificate (public). */
+  ANDROID_CERT_SHA256?: string;
   /** Cloudflare Workers rate limiter (wrangler.toml). Absent in local dev. */
   LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
 };
@@ -32,7 +33,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 app.use("*", cors());
 
 // Routes that spend paid credit (CoinGecko, Anthropic, Monid, Jupiter) are rate limited per IP.
-const LIMITED = /^\/(verdict|second-look|buy\/quote|today|stock|wallet)(\/|$)/;
+const LIMITED = /^\/(verdict|second-look|buy\/quote|stock|wallet)(\/|$)/;
 app.use("*", async (c, next) => {
   if (c.env.LIMITER && LIMITED.test(c.req.path)) {
     const ip = c.req.header("cf-connecting-ip") ?? "unknown";
@@ -40,6 +41,18 @@ app.use("*", async (c, next) => {
     if (!success) return c.json({ error: "Too many requests. Try again in a minute." }, 429);
   }
   await next();
+});
+
+// Lets wallets confirm that a connection request from "Yolo" comes from the app signed with our key.
+app.get("/.well-known/assetlinks.json", (c) => {
+  const cert = c.env.ANDROID_CERT_SHA256;
+  if (!cert) return c.json([]);
+  return c.json([
+    {
+      relation: ["delegate_permission/common.handle_all_urls"],
+      target: { namespace: "android_app", package_name: "xyz.openstock.app", sha256_cert_fingerprints: [cert] },
+    },
+  ]);
 });
 
 app.get("/health", (c) =>
@@ -116,24 +129,27 @@ const MAX_INPUT = 2000;
 type Ctx = Context<{ Bindings: Bindings }>;
 
 /** POST { text } or GET ?q= for a handler that takes the shared text. */
-function textRoute(path: string, run: (c: Ctx, text: string) => Promise<unknown>) {
-  const handle = async (c: Ctx, input: unknown) => {
+function textRoute(path: string, run: (c: Ctx, text: string, view: unknown) => Promise<unknown>) {
+  const handle = async (c: Ctx, input: unknown, view: unknown) => {
     if (typeof input !== "string" || !input.trim()) return c.json({ error: "send { text }" }, 400);
     if (input.length > MAX_INPUT) return c.json({ error: "text too long" }, 413);
     try {
-      return c.json(await run(c, input));
+      return c.json(await run(c, input, view));
     } catch (e) {
       return c.json({ error: (e as Error).message }, 502);
     }
   };
   app.post(path, async (c) => {
-    const body = await c.req.json<{ text?: unknown }>().catch(() => ({ text: undefined }));
-    return handle(c, body.text);
+    const body = await c.req.json<{ text?: unknown; view?: unknown }>().catch(() => null);
+    return handle(c, body?.text, body?.view);
   });
-  app.get(path, (c) => handle(c, c.req.query("q")));
+  app.get(path, (c) => handle(c, c.req.query("q"), c.req.query("view")));
 }
 
-textRoute("/second-look", (c, text) => secondLook(c.env.COINGECKO_API_KEY, text));
+// view "identity" answers only "which token is this address?", fast enough to show first.
+textRoute("/second-look", (c, text, view) =>
+  secondLook(c.env.COINGECKO_API_KEY, text, { quick: view === "identity" }),
+);
 
 // Verdict card: Second Look + live gap + a short cited write-up (AI, or template without a key).
 textRoute("/verdict", (c, text) => getVerdict(c.env, text));
@@ -150,18 +166,6 @@ app.get("/cg/*", async (c) => {
     return c.json({ data, source, attribution: ATTRIBUTION });
   } catch (e) {
     return c.json({ error: (e as Error).message }, 502);
-  }
-});
-
-// Home screen: liquid stock tokens ranked by how far onchain has moved since the last close.
-app.get("/today", async (c) => {
-  try {
-    const raw = c.req.query("part");
-    const part = raw == null ? undefined : Number(raw);
-    if (part != null && !(Number.isInteger(part) && part >= 0 && part < 5)) return c.json({ error: "part must be 0-4" }, 400);
-    return c.json(await getToday(c.env, part));
-  } catch (e) {
-    return c.json({ error: (e as Error).message }, upstreamStatus(e));
   }
 });
 

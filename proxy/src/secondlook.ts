@@ -53,6 +53,10 @@ export type Finding = {
   safety: Safety | null;
   lookalikes: { mint: string; name: string; symbol: string; reserveUsd: number }[];
   reasons: string[];
+  /** The issuer the shared token names itself after ("Tesla xStock" -> "xstocks"), if any. */
+  claimedIssuer: string | null;
+  /** When the issuer list behind this answer was fetched from CoinGecko (it is cached for an hour). */
+  registryFetchedAt: string | null;
 };
 
 export type SecondLook = {
@@ -64,7 +68,8 @@ export type SecondLook = {
   attribution: "Data by CoinGecko API";
 };
 
-export type Ctx = { key: string; sources: Set<string> };
+/** `quick` answers "which token is this?" only: no liquidity, look-alike search or safety calls. */
+export type Ctx = { key: string; sources: Set<string>; quick?: boolean };
 
 export const ISSUER_BRAND = /x ?stocks?|tokeni[sz]ed|ondo|backpack|securitize|b ?stocks?|dinari|robinhood/i;
 const ISSUER_SUFFIXES = ["ON", "X", "B", "R", "D"];
@@ -212,6 +217,7 @@ export function stockIndex(key: string): Promise<Index> {
 }
 
 async function officialTokens(ctx: Ctx, stock: Stock) {
+  if (ctx.quick) return solanaTokens(stock).map((t) => ({ ...t, reserveUsd: null as number | null }));
   const toks = await Promise.all(
     solanaTokens(stock).map(async (t) => {
       const liq = await getLiquidity(ctx.key, t.solanaMint).catch(() => null);
@@ -265,6 +271,8 @@ function empty(kind: Finding["query"]["kind"], value: string): Finding {
     safety: null,
     lookalikes: [],
     reasons: [],
+    claimedIssuer: null,
+    registryFetchedAt: null,
   };
 }
 
@@ -299,6 +307,7 @@ async function resolveTicker(ctx: Ctx, tag: string): Promise<Finding> {
   }
   const official = await officialTokens(ctx, hit.stock);
   f.stock = stockView(hit.stock);
+  f.registryFetchedAt = hit.stock.source.fetchedAt;
   f.officialTokens = official;
   // "$TSLAX" names one issuer's token. A plain "$TSLA" means the stock, so pick the deepest market,
   // even if one issuer happens to use the bare ticker as its symbol.
@@ -310,9 +319,9 @@ async function resolveTicker(ctx: Ctx, tag: string): Promise<Finding> {
     f.headline = `${hit.stock.name} has no tokenized version on Solana yet.`;
     return f;
   }
-  f.lookalikes = await lookalikes(ctx, tag, hit.stock, new Set(official.map((t) => t.solanaMint)));
+  if (!ctx.quick) f.lookalikes = await lookalikes(ctx, tag, hit.stock, new Set(official.map((t) => t.solanaMint)));
   const stockDepth = f.officialToken.reserveUsd ?? 0;
-  if (stockDepth < THIN_MARKET_USD) {
+  if (!ctx.quick && stockDepth < THIN_MARKET_USD) {
     f.reasons.push(`Thin market: the ${hit.stock.name} token has only $${stockDepth.toLocaleString("en-US")} of liquidity.`);
   }
 
@@ -547,13 +556,17 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
     coinId: facts.coingeckoCoinId,
   });
   f.verdict = verdict;
+  f.claimedIssuer = issuerOf(`${facts.name} ${facts.symbol}`);
 
   if (stock) {
     const official = await officialTokens(ctx, stock);
     f.stock = stockView(stock);
     f.officialTokens = official;
     const match = official.find((t) => t.solanaMint === facts!.mint);
-    f.officialToken = match ?? official[0] ?? null;
+    // A fake "Tesla (Ondo Tokenized)" is compared with Ondo's token, not with the deepest pool's.
+    const claimed = f.claimedIssuer && official.find((t) => issuerOf(t.issuerName) === f.claimedIssuer);
+    f.officialToken = match ?? (claimed || official[0] || null);
+    f.registryFetchedAt = stock.source.fetchedAt;
     if (verdict === "REAL") {
       f.headline = `Real: ${match?.issuerName ?? "an issuer"}'s official ${stock.name} token.`;
       return f;
@@ -576,7 +589,7 @@ async function resolveAddress(ctx: Ctx, address: string): Promise<Finding> {
   } else {
     f.headline = `${facts.name} (${facts.symbol}) is not a tokenized stock.`;
   }
-  f.safety = await safety(ctx, facts.mint, facts);
+  if (!ctx.quick) f.safety = await safety(ctx, facts.mint, facts);
   return f;
 }
 
@@ -643,6 +656,7 @@ function flagMismatch(findings: Finding[]) {
     f.stock = named.stock;
     f.officialToken = named.officialToken;
     f.officialTokens = named.officialTokens;
+    f.registryFetchedAt = named.registryFetchedAt;
   }
   const others = addresses.filter((f) => f.verdict === "NOT_A_STOCK" || f.verdict === "NOT_FOUND").length;
   if (others)
@@ -651,7 +665,11 @@ function flagMismatch(findings: Finding[]) {
         f.reasons.push("This post has another address that isn't an official stock token. Buy only the mint shown here.");
 }
 
-export async function secondLook(apiKey: string, input: string): Promise<SecondLook> {
+/**
+ * `quick` gives the same verdict for an address without the slower context around it, so the app
+ * can show it first. Without an address there is nothing quick to say, and the full check runs.
+ */
+export async function secondLook(apiKey: string, input: string, opts: { quick?: boolean } = {}): Promise<SecondLook> {
   const ctx: Ctx = { key: apiKey, sources: new Set() };
   let parsed = parseInput(input);
   let tweet: SecondLook["tweet"] = null;
@@ -671,6 +689,7 @@ export async function secondLook(apiKey: string, input: string): Promise<SecondL
   // A swap link names the token you pay with too; it isn't what is being checked.
   const bought = parsed.addresses.filter((a) => !QUOTE_MINTS.has(a));
   const addresses = bought.length || parsed.tickers.length ? bought : parsed.addresses;
+  ctx.quick = Boolean(opts.quick && addresses.length);
   const findings = await Promise.all([
     ...addresses.slice(0, MAX_PER_KIND).map((a) => resolveAddress(ctx, a)),
     ...parsed.tickers.slice(0, MAX_PER_KIND).map((t) => resolveTicker(ctx, t)),

@@ -5,6 +5,12 @@ compatibility_flags = ["nodejs_compat"]
 
 [vars]
 APP_ENV = "production"
+# SHA-256 of the release signing certificate (public). Served in /.well-known/assetlinks.json.
+ANDROID_CERT_SHA256 = ""
+
+# The wallet's "who is asking" page, its icon, and the privacy page.
+[assets]
+directory = "./public"
 
 # Per-IP limit on routes that spend paid API credit (see src/index.ts).
 [[ratelimits]]
