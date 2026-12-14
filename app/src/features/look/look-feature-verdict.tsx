@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { useEffect, useRef } from 'react'
+import { ActivityIndicator, Platform, Pressable, Text, Vibration, View } from 'react-native'
 
 import { mainFinding, mayHoldAddress, moreCautious } from '@/features/look/compare'
 import { LookFeatureBuy } from '@/features/look/look-feature-buy'
@@ -22,6 +23,15 @@ export function LookFeatureVerdict({ q }: { q: string }) {
     identity.data && full.data
       ? moreCautious(full.data.secondLook, identity.data)
       : (full.data?.secondLook ?? identity.data)
+  const buzzed = useRef<string | null>(null)
+  useEffect(() => {
+    if (!look || Platform.OS !== 'android') return
+    const key = `${q}:${look.verdict}`
+    if (buzzed.current === key) return
+    buzzed.current = key
+    if (look.verdict === 'IMPOSTOR') Vibration.vibrate([0, 35, 65, 35])
+    else if (look.verdict === 'REAL') Vibration.vibrate(15)
+  }, [look, q])
   const retry = () => {
     if (identity.error) identity.refetch()
     if (full.error) full.refetch()

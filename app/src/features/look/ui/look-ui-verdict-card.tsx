@@ -1,12 +1,21 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
 import * as Clipboard from 'expo-clipboard'
 import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Share, Text, View } from 'react-native'
 
-import { issuerSymbol, mainFinding, verdictHeadline } from '@/features/look/compare'
-import type { Fact, Finding, OfficialToken, SecondLook, Verdict, VerdictCard } from '@/features/look/look-types'
+import { issuerSymbol, mainFinding, sharedEnds, shareSummary, verdictHeadline } from '@/features/look/compare'
+import type {
+  Fact,
+  Finding,
+  OfficialToken,
+  SecondLook,
+  SolanaPayRequest,
+  Verdict,
+  VerdictCard,
+} from '@/features/look/look-types'
 import { AddressPair } from '@/features/look/ui/address-pair'
 import { LookUiChart } from '@/features/look/ui/look-ui-chart'
+import { TokenSlab3D } from '@/features/look/ui/token-slab-3d'
 import { C, F, hairline, pctColor, pctText, T, TONE, YRow } from '@/features/look/ui/yolo'
 import { useStockChart } from '@/features/look/use-stock-chart'
 
@@ -45,7 +54,7 @@ export function LookUiMint({ mint }: { mint: string }) {
 }
 
 /** A row that opens or closes what is under it. */
-function Fold({ children, title }: { children: ReactNode; title: string }) {
+function Fold({ children, right, title }: { children: ReactNode; right?: ReactNode; title: string }) {
   const [open, setOpen] = useState(false)
   return (
     <View>
@@ -63,7 +72,10 @@ function Fold({ children, title }: { children: ReactNode; title: string }) {
         }}
       >
         <Text style={T.row}>{title}</Text>
-        <Ionicons color={C.faint} name={open ? 'chevron-up' : 'chevron-down'} size={16} />
+        <View style={{ alignItems: 'center', flexDirection: 'row', gap: 8 }}>
+          {right}
+          <Ionicons color={C.faint} name={open ? 'chevron-up' : 'chevron-down'} size={16} />
+        </View>
       </Pressable>
       {open ? children : null}
     </View>
@@ -166,6 +178,46 @@ function Market({ buy, card, finding }: { buy?: ReactNode; card: VerdictCard | n
   )
 }
 
+/** Pre-sign safety banner when a Solana Pay payment URI was checked. */
+function SolanaPayBanner({ pay, symbol, verdict }: { pay: SolanaPayRequest; symbol?: string; verdict: Verdict }) {
+  const isFake = verdict === 'IMPOSTOR'
+  const isReal = verdict === 'REAL'
+  const color = isFake ? C.fake : isReal ? C.real : C.warn
+  const title = isFake
+    ? 'Do not approve this Solana Pay request'
+    : isReal
+      ? 'Solana Pay request uses an official token'
+      : 'Solana Pay request — token unconfirmed'
+  const summaryParts = [
+    pay.label ? `From ${pay.label}` : null,
+    pay.amount ? `asks for ${pay.amount}${symbol ? ` ${symbol}` : ''}` : null,
+    `to ${shortMint(pay.recipient)}`,
+  ].filter(Boolean)
+  return (
+    <View
+      style={{
+        backgroundColor: C.card,
+        borderColor: isFake ? C.fake : C.line,
+        borderRadius: 12,
+        borderWidth: 1,
+        gap: 6,
+        padding: 14,
+      }}
+    >
+      <View style={{ alignItems: 'center', flexDirection: 'row', gap: 6 }}>
+        <Ionicons
+          color={color}
+          name={isFake ? 'shield-outline' : isReal ? 'shield-checkmark-outline' : 'alert-circle-outline'}
+          size={16}
+        />
+        <Text style={{ color, fontFamily: F.medium, fontSize: 14 }}>{title}</Text>
+      </View>
+      <Text style={T.rowSub}>{summaryParts.join(' · ')}</Text>
+      {pay.message ? <Text style={T.small}>“{pay.message}”</Text> : null}
+    </View>
+  )
+}
+
 const checkedAt = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 
 /**
@@ -199,19 +251,43 @@ export function LookUiVerdictCard({
   const listOnly = real && !byAddress
   const compare = look.verdict === 'IMPOSTOR' && token && official
   const others = finding.officialTokens.filter((t) => t.solanaMint !== official?.solanaMint)
+  const shareText = shareSummary(finding)
+  const previewPrice = card?.gap?.impliedStockPrice ?? card?.gap?.token?.now ?? null
+  const previewPct = card?.gap?.gapPct ?? null
+  const activeMint = byAddress ? (token?.mint ?? official?.solanaMint) : official?.solanaMint
+  const ends = compare ? sharedEnds(token.mint, official.solanaMint) : null
+  const suffixTrick =
+    ends && ends.end >= 3 && token ? `Vanity trick · ends with …${token.mint.slice(-ends.end)}` : undefined
 
   return (
-    <View style={{ gap: 24 }}>
+    <View style={{ gap: 22 }}>
       <View style={{ gap: 10 }}>
-        {/* With only a ticker shared, no token was checked: we show which ones are official. */}
-        <LookUiStatus text={listOnly ? 'Official tokens' : undefined} verdict={look.verdict} />
-        <Text accessibilityRole="header" style={T.h1}>
-          {verdictHeadline(finding)}
-        </Text>
+        <TokenSlab3D
+          gapPositive={previewPct != null ? previewPct >= 0 : undefined}
+          gapText={previewPct != null ? pctText(previewPct) : undefined}
+          headline={verdictHeadline(finding)}
+          issuerName={real && byAddress ? official?.issuerName : undefined}
+          mint={activeMint ? shortMint(activeMint) : undefined}
+          name={token?.name ?? stock?.name}
+          priceText={previewPrice != null ? usd(previewPrice) : undefined}
+          saved={Boolean(real && byAddress && official && official.solanaMint === savedMint)}
+          statusText={listOnly ? 'Official tokens' : undefined}
+          suffixTrick={suffixTrick}
+          symbol={
+            real && official
+              ? issuerSymbol(official.symbol, stock?.ticker)
+              : (token?.symbol ?? (stock ? `$${stock.ticker}` : undefined))
+          }
+          verdict={look.verdict}
+        />
         {listOnly ? (
           <Text style={T.body}>Each issuer’s token is separate. Open the one you use to check its address.</Text>
         ) : null}
       </View>
+
+      {look.solanaPay ? (
+        <SolanaPayBanner pay={look.solanaPay} symbol={token?.symbol ?? official?.symbol} verdict={look.verdict} />
+      ) : null}
 
       {action}
 
@@ -295,9 +371,45 @@ export function LookUiVerdictCard({
 
       <View>
         {real && byAddress ? (
-          <Fold title="Market details">
+          <Fold
+            right={
+              previewPrice != null ? (
+                <Text style={{ color: C.sub, fontFamily: F.regular, fontSize: 13, fontVariant: ['tabular-nums'] }}>
+                  {usd(previewPrice)}
+                  {previewPct != null ? (
+                    <Text style={{ color: pctColor(previewPct) }}> · {pctText(previewPct)}</Text>
+                  ) : null}
+                </Text>
+              ) : undefined
+            }
+            title="Market details"
+          >
             <Market buy={buy} card={card} finding={finding} />
           </Fold>
+        ) : null}
+        {shareText ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => Share.share({ message: shareText }).catch(() => {})}
+            style={({ pressed }) => ({
+              ...hairline,
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              minHeight: 48,
+              opacity: pressed ? 0.6 : 1,
+              paddingVertical: 14,
+            })}
+          >
+            <Text style={[T.row, { color: look.verdict === 'IMPOSTOR' ? C.fake : C.ink }]}>
+              {look.verdict === 'IMPOSTOR'
+                ? 'Warn the group'
+                : look.verdict === 'REAL'
+                  ? 'Share verified address'
+                  : 'Share check'}
+            </Text>
+            <Ionicons color={look.verdict === 'IMPOSTOR' ? C.fake : C.faint} name="share-outline" size={16} />
+          </Pressable>
         ) : null}
         {real && byAddress && others.length ? (
           <Fold title={`${others.length} other official ${stock?.name} token${others.length === 1 ? '' : 's'}`}>
