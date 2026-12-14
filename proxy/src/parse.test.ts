@@ -40,3 +40,25 @@ test("issuer branding is stripped from names", () => {
   assert.equal(normaliseName("Tesla - Backpack Securities"), "tesla");
   assert.equal(normaliseName("NVIDIA Corp."), "nvidia");
 });
+
+test("solana pay URIs extract spl-token without mistaking the recipient wallet for a mint", () => {
+  const recipient = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  const fakeOndo = "aRBpufBF1SNxwj8SiEs2GqNcKbJ8KeisNvrXXJcondo";
+  const p = parseInput(`solana:${recipient}?amount=2.5&spl-token=${fakeOndo}&label=OTC%20Desk&message=TSLAon`);
+  assert.deepEqual(p.addresses, [fakeOndo]);
+  assert.deepEqual(p.solanaPay, {
+    recipient,
+    splToken: fakeOndo,
+    amount: "2.5",
+    label: "OTC Desk",
+    message: "TSLAon",
+  });
+});
+
+test("solana pay URI without spl-token does not treat recipient wallet as a token mint", () => {
+  const recipient = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
+  const p = parseInput(`solana:${recipient}?amount=0.1&label=Coffee`);
+  assert.deepEqual(p.addresses, []);
+  assert.equal(p.solanaPay?.recipient, recipient);
+  assert.equal(p.solanaPay?.splToken, null);
+});

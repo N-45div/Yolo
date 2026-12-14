@@ -9,7 +9,7 @@
 import { HOUR, MINUTE, memo } from "./cache";
 import { cg, UpstreamError } from "./coingecko";
 import { getLiquidity } from "./gap";
-import { normaliseName, parseInput, tweetHtmlToText } from "./parse";
+import { normaliseName, parseInput, tweetHtmlToText, type SolanaPayRequest } from "./parse";
 import { getStock, listStocks, solanaTokens, type IssuerToken, type Stock } from "./registry";
 
 /** UNVERIFIED: claims an issuer that CoinGecko's registry has no token from for this stock, so it can be neither confirmed nor refuted. */
@@ -62,6 +62,7 @@ export type Finding = {
 export type SecondLook = {
   input: string;
   tweet: { url: string; author: string | null; text: string } | null;
+  solanaPay: SolanaPayRequest | null;
   verdict: Verdict;
   findings: Finding[];
   sources: string[];
@@ -681,6 +682,7 @@ export async function secondLook(apiKey: string, input: string, opts: { quick?: 
         ...parsed,
         addresses: [...new Set([...parsed.addresses, ...inner.addresses])],
         tickers: [...new Set([...parsed.tickers, ...inner.tickers])],
+        solanaPay: parsed.solanaPay ?? inner.solanaPay,
         text: `${parsed.text} ${inner.text}`,
       };
     }
@@ -697,8 +699,9 @@ export async function secondLook(apiKey: string, input: string, opts: { quick?: 
   if (!findings.length) findings.push(...(await resolveName(ctx, parsed.text)));
   if (!findings.length) {
     const f = empty("name", parsed.text.slice(0, 80));
-    f.headline =
-      parsed.tweetUrl && !tweet
+    f.headline = parsed.solanaPay && !parsed.solanaPay.splToken
+      ? "That Solana Pay request asks for native SOL, not a stock token."
+      : parsed.tweetUrl && !tweet
         ? "Couldn't read that post. Paste its text instead."
         : "No token, ticker or stock found in that.";
     findings.push(f);
@@ -711,9 +714,14 @@ export async function secondLook(apiKey: string, input: string, opts: { quick?: 
   const kept = findings.filter((f) => f.query.kind === "address" || !f.stock || !covered.has(f.stock.id));
 
   const verdict = overallVerdict(kept.map((f) => ({ kind: f.query.kind, verdict: f.verdict })));
+  if (parsed.solanaPay?.splToken && verdict === "IMPOSTOR") {
+    const target = kept.find((f) => f.verdict === "IMPOSTOR");
+    if (target) target.reasons.unshift("This Solana Pay request asks for a fake token mint. Do not approve it.");
+  }
   return {
     input: input.slice(0, 500),
     tweet,
+    solanaPay: parsed.solanaPay,
     verdict,
     findings: kept,
     sources: [...ctx.sources],
