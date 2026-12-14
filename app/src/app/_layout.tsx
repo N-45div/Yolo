@@ -7,8 +7,8 @@ import { AppProviders } from '@/features/core/data-access/app-providers'
 import { ShareIntentRouter } from '@/features/look/share-intent-router'
 import { setTheme, useTheme } from '@/features/shell/data-access/use-theme'
 
-// Yolo is designed light-only.
-setTheme('light')
+// Yolo uses the dark Obsidian OLED hardware-vault theme.
+setTheme('dark')
 
 export default function Layout() {
   const [fontsLoaded, fontError] = useFonts({ Inter_300Light, Inter_400Regular, Inter_500Medium })
@@ -34,8 +34,8 @@ function AppTabs() {
         tabBarHideOnKeyboard: true,
         tabBarInactiveTintColor: mutedColor,
         tabBarStyle: {
-          backgroundColor,
-          borderTopColor: isDark ? '#1F2937' : '#E7E6E1',
+          backgroundColor: '#0B0E15',
+          borderTopColor: isDark ? '#1E2536' : '#E7E6E1',
         },
       }}
     >
@@ -46,6 +46,15 @@ function AppTabs() {
             <Ionicons color={color as string} name={focused ? 'search' : 'search-outline'} size={size} />
           ),
           title: 'Check',
+        }}
+      />
+      <Tabs.Screen
+        name="stocks"
+        options={{
+          tabBarIcon: ({ color, focused, size }) => (
+            <Ionicons color={color as string} name={focused ? 'trending-up' : 'trending-up-outline'} size={size} />
+          ),
+          title: 'Stocks',
         }}
       />
       <Tabs.Screen
