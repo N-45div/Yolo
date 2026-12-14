@@ -5,7 +5,7 @@ const ADDRESS = /[1-9A-HJ-NP-Za-km-z]{32,44}/
 
 /** Could this text lead to a token address? Plain tickers can't, so they skip the quick check. */
 export function mayHoldAddress(text: string): boolean {
-  return ADDRESS.test(text) || /https?:\/\//i.test(text)
+  return ADDRESS.test(text) || /(?:https?:\/\/|solana:)/i.test(text)
 }
 
 /** How many characters two addresses share at the start and at the end. Case matters in an address. */
@@ -64,4 +64,25 @@ export function verdictHeadline(f: Finding): string {
   }
   if (f.verdict === 'UNVERIFIED') return stock ? `We can’t confirm this ${stock} token` : 'We can’t confirm this token'
   return f.headline.replace(/\.$/, '')
+}
+
+/** Crisp plain-text summary for Android's native Share Sheet ("Warn the group" / "Share verified address"). */
+export function shareSummary(f: Finding): string | null {
+  if (f.query.kind !== 'address') return null
+  const stock = f.stock?.name
+  const o = f.officialToken
+  const t = f.token
+  if (f.verdict === 'IMPOSTOR' && t) {
+    const officialLine =
+      o && stock ? ` Official ${o.issuerName} ${issuerSymbol(o.symbol, f.stock?.ticker)}: ${o.solanaMint}.` : ''
+    return `Heads up — ${t.name} (${t.symbol}, ${t.mint}) is NOT an official${stock ? ` ${stock}` : ''} stock token on Solana.${officialLine} Checked with Yolo (Data by CoinGecko API).`
+  }
+  if (f.verdict === 'REAL' && o && stock) {
+    const sym = issuerSymbol(o.symbol, f.stock?.ticker)
+    return `Verified official ${stock} token on Solana: ${o.issuerName}'s ${sym} (${o.solanaMint}). Checked with Yolo (Data by CoinGecko API).`
+  }
+  if (f.verdict === 'UNVERIFIED' && t) {
+    return `Unverified token on Solana: ${t.name} (${t.symbol}, ${t.mint}) is not in CoinGecko's official issuer registry. Checked with Yolo (Data by CoinGecko API).`
+  }
+  return null
 }

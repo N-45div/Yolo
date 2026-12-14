@@ -29,10 +29,19 @@ export type Finding = {
   registryFetchedAt: string | null
 }
 
+export type SolanaPayRequest = {
+  recipient: string
+  splToken: string | null
+  amount: string | null
+  label: string | null
+  message: string | null
+}
+
 /** What /second-look returns. */
 export type SecondLook = {
   input: string
   tweet: { url: string; author: string | null; text: string } | null
+  solanaPay?: SolanaPayRequest | null
   verdict: Verdict
   findings: Finding[]
   attribution: string
@@ -96,6 +105,40 @@ export type BuyQuote = {
   attribution: string
 }
 
+export type SellQuote = {
+  receive: Pay
+  inTokens: number
+  outAmount: number
+  minOutAmount: number
+  paperValueUsd: number
+  realizableUsd: number
+  minRealizableUsd: number
+  stock: { id: string; ticker: string; name: string }
+  token: { symbol: string; issuerName: string; mint: string }
+  priceUsd: { fill: number; coingecko: number; receiveToken: number }
+  deviationPct: number
+  priceImpactPct: number
+  route: string[]
+  swapTransaction: string
+  lastValidBlockHeight: number
+  attribution: string
+}
+
+export type StockSummary = {
+  id: string
+  ticker: string
+  name: string
+  image: string | null
+  tokenizedPriceUsd: number | null
+  tokenizedVolume24hUsd: number | null
+}
+
+export type StocksList = {
+  stocks: StockSummary[]
+  count: number
+  attribution: string
+}
+
 export type StockChart = {
   id: string
   ticker: string
@@ -115,6 +158,8 @@ export type WalletItem = {
   verdict: 'REAL' | 'IMPOSTOR' | 'UNVERIFIED'
   headline: string
   priceUsd: number | null
+  reserveUsd?: number | null
+  volume24hUsd?: number | null
   stock: { id: string; ticker: string; name: string } | null
   official: { symbol: string; issuerName: string; solanaMint: string } | null
 }

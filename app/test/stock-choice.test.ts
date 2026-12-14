@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 import { generateKeyPair, getAddressFromPublicKey, getBase64Decoder, signBytes } from '@solana/kit'
 
-import { issuerSymbol } from '../src/features/look/compare'
+import { issuerSymbol, mayHoldAddress, shareSummary } from '../src/features/look/compare'
 import type { Finding, OfficialToken, Verdict } from '../src/features/look/look-types'
 import {
   choiceMessage,
@@ -105,4 +105,26 @@ test('symbols are written the way issuers write them', () => {
   assert.equal(issuerSymbol('TSLAON', 'TSLA'), 'TSLAon')
   assert.equal(issuerSymbol('TSLA', 'TSLA'), 'TSLA')
   assert.equal(issuerSymbol('PREOPAI', 'OPENAI'), 'PREOPAI')
+})
+
+test('mayHoldAddress recognises solana pay URIs as well as links and mints', () => {
+  assert.equal(mayHoldAddress(`solana:7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU?spl-token=${FAKE}`), true)
+  assert.equal(mayHoldAddress('$TSLAX'), false)
+})
+
+test('shareSummary produces factual warning and verified receipts with CoinGecko attribution', () => {
+  const fakeFinding = {
+    query: { kind: 'address', value: FAKE },
+    verdict: 'IMPOSTOR',
+    stock: { id: 'tesla', ticker: 'TSLA', name: 'Tesla' },
+    token: { mint: FAKE, name: 'Tesla (Ondo Tokenized)', symbol: 'TSLAon', reserveUsd: 0, volume24hUsd: 0 },
+    officialToken: { solanaMint: ONDO, issuerId: 'ondo', issuerName: 'Ondo Finance', symbol: 'TSLAON' },
+    officialTokens: [],
+  } as unknown as Finding
+  const msg = shareSummary(fakeFinding)
+  assert.ok(msg)
+  assert.match(msg, /NOT an official Tesla stock token/)
+  assert.match(msg, new RegExp(FAKE))
+  assert.match(msg, new RegExp(ONDO))
+  assert.match(msg, /Data by CoinGecko API/)
 })
