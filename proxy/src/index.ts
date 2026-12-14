@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { cors } from "hono/cors";
-import { BuyError, buyQuote } from "./buy";
+import { BuyError, buyQuote, sellQuote } from "./buy";
 import { marketStatus } from "./calendar";
 import { getStockChart } from "./chart";
 import { checkWallet, cleanMints } from "./wallet";
@@ -33,7 +33,7 @@ const app = new Hono<{ Bindings: Bindings }>();
 app.use("*", cors());
 
 // Routes that spend paid credit (CoinGecko, Anthropic, Monid, Jupiter) are rate limited per IP.
-const LIMITED = /^\/(verdict|second-look|buy\/quote|stock|wallet)(\/|$)/;
+const LIMITED = /^\/(verdict|second-look|buy\/quote|sell\/quote|stock|wallet)(\/|$)/;
 app.use("*", async (c, next) => {
   if (c.env.LIMITER && LIMITED.test(c.req.path)) {
     const ip = c.req.header("cf-connecting-ip") ?? "unknown";
@@ -181,6 +181,25 @@ app.post("/buy/quote", async (c) => {
         pay: body.pay,
         amount: body.amount,
         lamports: body.lamports,
+      }),
+    );
+  } catch (e) {
+    if (e instanceof BuyError) return c.json({ error: e.message, detail: e.detail }, e.status);
+    return c.json({ error: (e as Error).message }, upstreamStatus(e));
+  }
+});
+
+// Sell / True Cash-Out for the real token: official issuer mint -> USDC or SOL via Jupiter.
+app.post("/sell/quote", async (c) => {
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+  try {
+    return c.json(
+      await sellQuote(c.env.COINGECKO_API_KEY, {
+        stockId: body.stockId,
+        mint: body.mint,
+        user: body.user,
+        receive: body.receive,
+        amount: body.amount,
       }),
     );
   } catch (e) {
