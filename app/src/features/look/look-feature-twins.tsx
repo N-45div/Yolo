@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Platform, Pressable, Text, Vibration, View } from 'react-native'
 
 import { mainFinding, possessive } from '@/features/look/compare'
 import type { SecondLook } from '@/features/look/look-types'
 import { AddressPair } from '@/features/look/ui/address-pair'
 import { shortMint } from '@/features/look/ui/look-ui-verdict-card'
-import { C, F, T, YButton } from '@/features/look/ui/yolo'
+import { TwinCard3D } from '@/features/look/ui/twin-card-3d'
+import { C, T, YButton } from '@/features/look/ui/yolo'
 import { useIdentity } from '@/features/look/use-identity'
 
 // Only the two addresses are fixed. Names, symbols and verdicts come from the live check every time.
@@ -44,7 +45,7 @@ export function LookFeatureTwins() {
   }
   if (!realCheck.data || !fakeCheck.data) {
     return (
-      <View style={{ alignItems: 'center', height: 208, justifyContent: 'center' }}>
+      <View style={{ alignItems: 'center', height: 214, justifyContent: 'center' }}>
         <ActivityIndicator accessibilityLabel="Loading the live example" color={C.faint} />
       </View>
     )
@@ -68,42 +69,30 @@ export function LookFeatureTwins() {
   return (
     <View style={{ gap: 14 }}>
       <View style={{ gap: 4 }}>
-        <Text accessibilityRole="header" style={[T.h1, { fontSize: 20, lineHeight: 26 }]}>
+        <Text accessibilityRole="header" style={[T.h1, { fontSize: 21, lineHeight: 27 }]}>
           Two Teslas. One is fake.
         </Text>
-        <Text style={T.rowSub}>Both are on Solana right now. Which one did {issuer} issue?</Text>
+        <Text style={T.rowSub}>Both are live on Solana right now. Tap the one {issuer} issued.</Text>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
         {(realFirst ? [real, fake] : [fake, real]).map((t) => {
           const isReal = t.mint === real.mint
-          const tone = isReal ? C.real : C.fake
           return (
-            <Pressable
-              accessibilityLabel={`${t.name}, ${t.symbol}, address ${shortMint(t.mint)}`}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: picked != null, selected: picked === t.mint }}
+            <TwinCard3D
               disabled={picked != null}
+              isReal={isReal}
               key={t.mint}
-              onPress={() => setPicked(t.mint)}
-              style={({ pressed }) => ({
-                backgroundColor: C.card,
-                borderColor: picked === t.mint ? tone : C.line,
-                borderRadius: 12,
-                borderWidth: 1,
-                flex: 1,
-                gap: 6,
-                opacity: pressed ? 0.7 : 1,
-                padding: 14,
-              })}
-            >
-              <Text style={{ color: C.ink, fontFamily: F.medium, fontSize: 15 }}>{t.symbol}</Text>
-              <Text style={T.small}>{t.name}</Text>
-              <Text style={T.mono}>{shortMint(t.mint)}</Text>
-              <Text style={{ color: picked ? tone : C.faint, fontFamily: F.medium, fontSize: 12 }}>
-                {picked ? (isReal ? 'Official' : 'Fake') : 'Choose'}
-              </Text>
-            </Pressable>
+              name={t.name}
+              onPress={() => {
+                setPicked(t.mint)
+                if (Platform.OS === 'android') Vibration.vibrate(isReal ? 15 : [0, 30, 55, 30])
+              }}
+              revealed={picked != null}
+              selected={picked === t.mint}
+              shortMint={shortMint(t.mint)}
+              symbol={t.symbol}
+            />
           )
         })}
       </View>
