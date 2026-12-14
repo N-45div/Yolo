@@ -37,9 +37,9 @@ Added up token by token, the fakes have 53,466 holders. Two caveats: 47,595 of t
 
 ## What it does
 
-**1. Check a link.** Share a post or a swap link into Yolo from any app, or paste a $TICKER, an address or an x.com post. Yolo finds which stock the token claims to be and compares its address with every official one. The answer is one of:
+**1. Check a link or Solana Pay URI.** Share a post, swap link, or `solana:` payment URI into Yolo from any app, or paste a $TICKER, an address or an x.com post. Yolo finds which stock the token claims to be (extracting `spl-token` from Solana Pay requests without confusing the merchant wallet for a token) and compares its address with every official one. The answer is one of:
 - **Real token:** the address belongs to a listed issuer. Yolo names the issuer.
-- **Fake:** it uses a stock's name, an issuer's symbol or an issuer's brand, but its address is not an official one. Yolo puts the two full addresses next to each other and marks the part they share.
+- **Fake:** it uses a stock's name, an issuer's symbol or an issuer's brand, but its address is not an official one. Yolo puts the two full addresses next to each other, marks the part they share, and lets you tap **Warn the group** to share the receipt back via Android's share sheet.
 - **Unverified:** it names an issuer that CoinGecko lists no token from for that stock. Yolo can't confirm or refute it, and says so instead of calling it fake.
 - **Not a stock token:** it only shares a ticker, like a memecoin.
 
@@ -52,9 +52,11 @@ If someone shares only a ticker, no address was checked, so Yolo lists every iss
 
 CoinGecko still decides what is official. Your choice only says which official token is yours.
 
-**3. Check a wallet.** Connect your wallet and Yolo lists every stock token you hold, fakes first. The phone reads your token accounts straight from Solana and sends only the token addresses to our proxy, which never gets your wallet address. If some tokens could not be checked, the screen says so. You can check any other wallet too.
+**3. Check a wallet.** Connect your wallet and Yolo lists every stock token you hold, fakes first, cross-checked against your saved issuer choices and annotated with Solana pool liquidity so thin exits are flagged upfront. The phone reads your token accounts straight from Solana and sends only the token addresses to our proxy, which never gets your wallet address. If some tokens could not be checked, the screen says so. You can check any other wallet too.
 
-**Market details** sit one tap below a real token: its price now, the change since Wall Street's last close, a 48-hour onchain chart, and a small buy ($5–$25 of USDC or 0.01–0.1 SOL). The proxy only quotes a swap for an official address, and only if Jupiter's price is close to CoinGecko's. Your wallet signs and sends; Yolo never holds funds.
+**4. Browse tokenized stocks.** The **Stocks** tab surfaces every tokenized stock CoinGecko tracks (filterable by **Most traded**, **Long tail**, and **Saved**) with live onchain prices, 24-hour volume, and Wall Street market status.
+
+**Market details** sit one tap below a real token (with live price and Wall Street gap preview right on the row): its price now, the change since Wall Street's last close, a 48-hour onchain chart, and guarded two-way **Buy / Cash out** swaps via Jupiter (comparing paper value vs. true realizable payout). The proxy only quotes swaps for official addresses, and refuses any trade whose fill drifts more than 3% from CoinGecko's price. Your wallet signs and sends; Yolo never holds funds.
 
 The verdict comes from fixed rules and arrives first, in about a second. After it, an AI write-up (Claude) explains the sourced facts in plain English. The AI never decides what is real. If it is unavailable, a template writes the same facts.
 
@@ -108,7 +110,7 @@ The API key lives only in the proxy (a Cloudflare Worker secret). The proxy forw
 | `proxy/` | The backend (Hono on Cloudflare Workers). It holds the keys, calls CoinGecko, Finnhub, Jupiter and Claude, and makes the verdicts |
 | `docs/evidence/` | The fake-token sweep |
 
-The app talks only to the proxy. Proxy routes: `/second-look` (the quick address check is `view=identity`), `/verdict`, `/stock/:id`, `/stock/:id/chart`, `/buy/quote`, `/wallet/check`, `/market-status`, `/health`.
+The app talks only to the proxy. Proxy routes: `/second-look` (the quick address check is `view=identity`), `/verdict`, `/stocks`, `/stock/:id`, `/stock/:id/chart`, `/buy/quote`, `/sell/quote`, `/wallet/check`, `/market-status`, `/health`.
 
 ## Setup
 
