@@ -38,7 +38,7 @@
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
           },
-          "backgroundColor": "#FAFAF8"
+          "backgroundColor": "#080A0F"
         }
       ],
       "expo-status-bar",
@@ -54,7 +54,7 @@
     ],
     "scheme": "openstock",
     "slug": "openstock",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "version": "1.0.0",
     "web": {
       "favicon": "./assets/images/favicon.png",

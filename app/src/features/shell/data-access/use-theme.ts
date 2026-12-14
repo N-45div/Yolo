@@ -5,12 +5,13 @@ import { Uniwind, useUniwind } from 'uniwind'
 export type Theme = 'dark' | 'light' | 'system'
 export type ThemeOption = { label: string; name: Theme }
 
-const ACTIVE_TINT = '#15161A'
-const BG_DARK = '#000000'
+const ACTIVE_TINT_LIGHT = '#15161A'
+const ACTIVE_TINT_DARK = '#F4F7FB'
+const BG_DARK = '#080A0F'
 const BG_LIGHT = '#FAFAF8'
-const FG_DARK = '#FAFAFA'
+const FG_DARK = '#F4F7FB'
 const FG_LIGHT = '#15161A'
-const MUTED_DARK = '#A3A3A3'
+const MUTED_DARK = '#6B778F'
 const MUTED_LIGHT = '#74767D'
 
 const themes: ThemeOption[] = [
@@ -51,6 +52,7 @@ export function useTheme(): UseThemeResult {
   const backgroundColor = isLight ? BG_LIGHT : BG_DARK
   const foregroundColor = isLight ? FG_LIGHT : FG_DARK
   const mutedColor = isLight ? MUTED_LIGHT : MUTED_DARK
+  const activeTint = isLight ? ACTIVE_TINT_LIGHT : ACTIVE_TINT_DARK
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(backgroundColor).catch(() => undefined)
@@ -60,7 +62,7 @@ export function useTheme(): UseThemeResult {
     activeTheme: hasAdaptiveThemes ? 'system' : theme,
     backgroundColor,
     foregroundColor,
-    iconColor: { default: mutedColor, selected: ACTIVE_TINT },
+    iconColor: { default: mutedColor, selected: activeTint },
     indicatorColor: isLight ? '#E6F4FE' : '#102A43',
     isDark,
     isLight,
@@ -69,11 +71,11 @@ export function useTheme(): UseThemeResult {
       headerShadowVisible: false,
       headerStyle: { backgroundColor },
       headerTitleAlign: 'left',
-      headerTintColor: ACTIVE_TINT,
+      headerTintColor: activeTint,
       headerTitleStyle: { color: foregroundColor },
     },
     theme,
     themes,
-    tintColor: ACTIVE_TINT,
+    tintColor: activeTint,
   }
 }

@@ -1,132 +1,645 @@
-// Yolo's look: calm and light. Off-white ground, ink text, hairlines, Inter at
-// light/regular/medium only. Colour appears only where it means something
-// (real, fake, up, down). Styles are inline: uniwind skips class names chosen at runtime.
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
-
-import type { Verdict } from '@/features/look/look-types'
+import { type ComponentProps, type ReactNode } from 'react'
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native'
 
 export const C = {
-  bg: '#FAFAF8',
-  card: '#FFFFFF',
-  line: '#E7E6E1',
-  seg: '#EFEEEA',
-  ink: '#15161A',
-  sub: '#5D5F66',
-  faint: '#74767D',
-  real: '#1D7A4F',
-  fake: '#B42318',
-  warn: '#B54708',
-}
+  bg: '#080A0F',
+  bgElevated: '#10141E',
+  card: '#131824',
+  cardHi: '#1A2233',
+  line: '#232B3D',
+  lineHi: '#34415C',
+  seg: '#0D1119',
+  ink: '#F4F7FB',
+  sub: '#9AA6BC',
+  faint: '#6B778F',
+  real: '#10B981',
+  realDim: 'rgba(16,185,129,0.14)',
+  fake: '#F43F5E',
+  fakeDim: 'rgba(244,63,94,0.14)',
+  warn: '#F59E0B',
+  warnDim: 'rgba(245,158,11,0.14)',
+  gold: '#E5C158',
+  goldDim: 'rgba(229,193,88,0.14)',
+  accent: '#38BDF8',
+} as const
 
-export const F = { light: 'Inter_300Light', regular: 'Inter_400Regular', medium: 'Inter_500Medium' }
-
-export const T = StyleSheet.create({
-  h1: { color: C.ink, fontFamily: F.regular, fontSize: 26, letterSpacing: -0.5, lineHeight: 32 },
-  body: { color: C.sub, fontFamily: F.regular, fontSize: 15, lineHeight: 22 },
-  bodyInk: { color: C.ink, fontFamily: F.regular, fontSize: 15, lineHeight: 22 },
-  label: { color: C.ink, fontFamily: F.medium, fontSize: 13 },
-  row: { color: C.ink, fontFamily: F.regular, fontSize: 14 },
-  rowSub: { color: C.sub, fontFamily: F.regular, fontSize: 14 },
-  small: { color: C.faint, fontFamily: F.regular, fontSize: 12, lineHeight: 18 },
-  tiny: { color: C.faint, fontFamily: F.regular, fontSize: 11, lineHeight: 16 },
-  big: { color: C.ink, fontFamily: F.light, fontSize: 26, fontVariant: ['tabular-nums'], letterSpacing: -0.5 },
-  mono: { color: C.sub, fontFamily: 'monospace', fontSize: 13 },
-})
+export const F = {
+  light: 'Inter_300Light',
+  regular: 'Inter_400Regular',
+  medium: 'Inter_500Medium',
+  l: 'Inter_300Light',
+  r: 'Inter_400Regular',
+  m: 'Inter_500Medium',
+  mono: 'monospace',
+} as const
 
 export const hairline = { borderTopColor: C.line, borderTopWidth: StyleSheet.hairlineWidth * 2 }
 
-export const TONE: Record<Verdict, { color: string; text: string; icon: keyof typeof Ionicons.glyphMap }> = {
-  REAL: { color: C.real, text: 'Real token', icon: 'checkmark-circle-outline' },
-  IMPOSTOR: { color: C.fake, text: 'Fake token', icon: 'alert-circle-outline' },
-  UNVERIFIED: { color: C.warn, text: 'Unverified', icon: 'help-circle-outline' },
-  NOT_A_STOCK: { color: C.sub, text: 'Not a stock token', icon: 'remove-circle-outline' },
-  NOT_FOUND: { color: C.sub, text: 'Nothing found', icon: 'search-outline' },
+export const T = StyleSheet.create({
+  h1: {
+    fontFamily: F.medium,
+    fontSize: 31,
+    lineHeight: 38,
+    letterSpacing: -1.15,
+    color: C.ink,
+  },
+  body: {
+    fontFamily: F.regular,
+    fontSize: 15,
+    lineHeight: 23,
+    letterSpacing: -0.15,
+    color: C.sub,
+  },
+  bodyInk: {
+    fontFamily: F.regular,
+    fontSize: 15,
+    lineHeight: 23,
+    letterSpacing: -0.15,
+    color: C.ink,
+  },
+  label: {
+    fontFamily: F.medium,
+    fontSize: 12,
+    lineHeight: 17,
+    letterSpacing: 0.55,
+    color: C.sub,
+  },
+  row: {
+    fontFamily: F.medium,
+    fontSize: 15,
+    lineHeight: 21,
+    letterSpacing: -0.2,
+    color: C.ink,
+  },
+  rowSub: {
+    fontFamily: F.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    letterSpacing: -0.1,
+    color: C.sub,
+  },
+  small: {
+    fontFamily: F.regular,
+    fontSize: 12,
+    lineHeight: 18,
+    color: C.sub,
+  },
+  tiny: {
+    fontFamily: F.medium,
+    fontSize: 10,
+    lineHeight: 14,
+    letterSpacing: 0.65,
+    color: C.faint,
+  },
+  big: {
+    fontFamily: F.light,
+    fontSize: 36,
+    lineHeight: 43,
+    letterSpacing: -1.4,
+    color: C.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  mono: {
+    fontFamily: F.mono,
+    fontSize: 12,
+    lineHeight: 18,
+    letterSpacing: 0.15,
+    color: C.sub,
+    fontVariant: ['tabular-nums'],
+  },
+})
+
+const realTone = {
+  color: C.real,
+  ink: C.real,
+  bg: C.realDim,
+  dim: C.realDim,
+  border: '#205A49',
+  icon: 'checkmark-circle-outline',
+  label: 'Real token',
+  text: 'Real token',
+} as const
+
+const fakeTone = {
+  color: C.fake,
+  ink: C.fake,
+  bg: C.fakeDim,
+  dim: C.fakeDim,
+  border: '#702B40',
+  icon: 'alert-circle-outline',
+  label: 'Fake token',
+  text: 'Fake token',
+} as const
+
+const warnTone = {
+  color: C.warn,
+  ink: C.warn,
+  bg: C.warnDim,
+  dim: C.warnDim,
+  border: '#684C22',
+  icon: 'help-circle-outline',
+  label: 'Unverified',
+  text: 'Unverified',
+} as const
+
+const neutralTone = {
+  color: C.sub,
+  ink: C.sub,
+  bg: C.cardHi,
+  dim: C.cardHi,
+  border: C.lineHi,
+  icon: 'information-circle-outline',
+  label: 'Not a stock',
+  text: 'Not a stock token',
+} as const
+
+export const TONE = {
+  REAL: realTone,
+  IMPOSTOR: fakeTone,
+  UNVERIFIED: warnTone,
+  NOT_A_STOCK: neutralTone,
+  NOT_FOUND: {
+    ...neutralTone,
+    icon: 'search-outline',
+    label: 'Not found',
+    text: 'Nothing found',
+  },
+  real: realTone,
+  fake: fakeTone,
+  warn: warnTone,
+  neutral: neutralTone,
+} as const
+
+export function pctColor(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value) || value === 0) return C.sub
+  return value > 0 ? C.real : C.fake
 }
 
-export const pctColor = (n: number) => (n >= 0 ? C.real : C.fake)
-export const pctText = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(2)}%`
+export function pctText(value: number | null | undefined, decimals = 2): string {
+  if (value == null || !Number.isFinite(value)) return '—'
+  const precision = Number.isFinite(decimals) ? Math.max(0, Math.min(8, Math.trunc(decimals))) : 2
+  const rounded = Number(value.toFixed(precision))
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : ''
+  return `${sign}${Math.abs(rounded).toFixed(precision)}%`
+}
 
-export function YButton({
-  children,
-  disabled,
-  loading,
-  onPress,
-  variant = 'primary',
-}: {
-  children: string
+type ButtonVariant = 'primary' | 'quiet' | 'danger' | 'emerald'
+
+type ButtonFinish = {
+  top: string
+  middle: string
+  bottom: string
+  edge: string
+  rim: string
+  text: string
+  highlight: string
+  shadow: string
+}
+
+const FINISH: Record<ButtonVariant, ButtonFinish> = {
+  primary: {
+    top: '#F7F9FD',
+    middle: '#DDE5F1',
+    bottom: '#B7C4D8',
+    edge: '#8392AA',
+    rim: '#FFFFFF',
+    text: '#0D1420',
+    highlight: '#FFFFFF',
+    shadow: '#020408',
+  },
+  quiet: {
+    top: '#222D40',
+    middle: '#192232',
+    bottom: '#131B29',
+    edge: '#090E17',
+    rim: '#394860',
+    text: C.ink,
+    highlight: '#B6C8E8',
+    shadow: '#000000',
+  },
+  danger: {
+    top: '#542433',
+    middle: '#3E1B29',
+    bottom: '#2D1520',
+    edge: '#180A11',
+    rim: '#853447',
+    text: '#FF879A',
+    highlight: '#FFA1B0',
+    shadow: '#18050B',
+  },
+  emerald: {
+    top: '#42E0B0',
+    middle: '#18C893',
+    bottom: '#0BAA7B',
+    edge: '#05674E',
+    rim: '#71F5CC',
+    text: '#041C16',
+    highlight: '#D3FFF0',
+    shadow: '#001C14',
+  },
+}
+
+type IconName = ComponentProps<typeof Ionicons>['name']
+
+type YButtonProps = {
+  label?: string
+  title?: string
+  children?: ReactNode
+  onPress?: () => void
+  variant?: ButtonVariant
   disabled?: boolean
   loading?: boolean
-  onPress(): void
-  variant?: 'primary' | 'quiet'
-}) {
-  const primary = variant === 'primary'
+  busy?: boolean
+  icon?: IconName
+  rightIcon?: IconName
+  style?: StyleProp<ViewStyle>
+  textStyle?: StyleProp<TextStyle>
+  accessibilityLabel?: string
+  testID?: string
+  compact?: boolean
+}
+
+function ButtonSurface({ finish, pressed }: { finish: ButtonFinish; pressed: boolean }) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: finish.middle }]} />
+      <View
+        style={{
+          backgroundColor: finish.top,
+          height: '48%',
+          left: 0,
+          opacity: 0.55,
+          position: 'absolute',
+          right: 0,
+          top: 0,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: finish.highlight,
+          height: 1.5,
+          left: 14,
+          opacity: 0.55,
+          position: 'absolute',
+          right: 14,
+          top: 0,
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: finish.bottom,
+          bottom: 0,
+          height: '32%',
+          left: 0,
+          opacity: 0.65,
+          position: 'absolute',
+          right: 0,
+        }}
+      />
+      {pressed ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.16)' }]} /> : null}
+    </View>
+  )
+}
+
+export function YButton({
+  label,
+  title,
+  children,
+  onPress,
+  variant = 'primary',
+  disabled = false,
+  loading = false,
+  busy = false,
+  icon,
+  rightIcon,
+  style,
+  textStyle,
+  accessibilityLabel,
+  testID,
+  compact = false,
+}: YButtonProps) {
+  const finish = FINISH[variant]
+  const pending = loading || busy
+  const inactive = disabled || pending
+  const content = label ?? title ?? children
+
   return (
     <Pressable
       accessibilityRole="button"
-      disabled={disabled || loading}
+      accessibilityLabel={accessibilityLabel ?? (typeof content === 'string' ? content : undefined)}
+      accessibilityState={{ disabled: inactive, busy: pending }}
+      disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [
-        {
-          alignItems: 'center',
-          backgroundColor: primary ? C.ink : C.card,
-          borderColor: primary ? C.ink : C.line,
-          borderRadius: 12,
-          borderWidth: 1,
-          flexDirection: 'row',
-          gap: 8,
-          height: 50,
-          justifyContent: 'center',
-          opacity: disabled ? 0.35 : pressed ? 0.75 : 1,
-        },
+      testID={testID}
+      style={[
+        styles.buttonBase,
+        { backgroundColor: finish.edge, shadowColor: finish.shadow },
+        inactive && styles.disabled,
+        style,
       ]}
     >
-      {loading ? <ActivityIndicator color={primary ? '#FFFFFF' : C.ink} size="small" /> : null}
-      <Text style={{ color: primary ? '#FFFFFF' : C.ink, fontFamily: F.medium, fontSize: 15 }}>{children}</Text>
+      {({ pressed }) => (
+        <View
+          style={[
+            styles.buttonFace,
+            compact && styles.buttonCompact,
+            { borderColor: finish.rim, transform: [{ translateY: pressed ? 2 : 0 }] },
+          ]}
+        >
+          <ButtonSurface finish={finish} pressed={pressed} />
+
+          {pending ? (
+            <ActivityIndicator size="small" color={finish.text} />
+          ) : (
+            <>
+              {icon ? <Ionicons name={icon} size={18} color={finish.text} /> : null}
+              {typeof content === 'string' || typeof content === 'number' ? (
+                <Text style={[styles.buttonText, { color: finish.text }, textStyle]}>{content}</Text>
+              ) : (
+                content
+              )}
+              {rightIcon ? <Ionicons name={rightIcon} size={18} color={finish.text} /> : null}
+            </>
+          )}
+        </View>
+      )}
     </Pressable>
   )
 }
 
-export function YSection({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
+type YSectionProps = {
+  title?: string
+  label?: string
+  subtitle?: string
+  right?: ReactNode
+  children?: ReactNode
+  style?: StyleProp<ViewStyle>
+  contentStyle?: StyleProp<ViewStyle>
+  flush?: boolean
+}
+
+export function YSection({
+  title,
+  label,
+  subtitle,
+  right,
+  children,
+  style,
+  contentStyle,
+  flush = false,
+}: YSectionProps) {
+  const heading = title ?? label
+
   return (
-    <View style={{ gap: 10 }}>
-      <View style={{ alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={T.label}>{title}</Text>
-        {right}
+    <View style={[styles.section, style]}>
+      {heading || right ? (
+        <View style={styles.sectionHeader}>
+          <View style={styles.flex}>
+            {heading ? <Text style={styles.sectionTitle}>{heading}</Text> : null}
+            {subtitle ? <Text style={[T.rowSub, styles.sectionSubtitle]}>{subtitle}</Text> : null}
+          </View>
+          {typeof right === 'string' ? <Text style={T.small}>{right}</Text> : right}
+        </View>
+      ) : null}
+
+      <View style={[styles.sectionBody, flush && styles.sectionFlush, contentStyle]}>
+        {!flush ? <View style={styles.sectionHighlight} /> : null}
+        {children}
       </View>
-      {children}
     </View>
   )
 }
 
-/** A label-value line with a hairline above it. */
+type YRowProps = {
+  title?: string
+  label?: string
+  subtitle?: string
+  sub?: string
+  value?: ReactNode
+  valueColor?: string
+  left?: ReactNode
+  right?: ReactNode
+  children?: ReactNode
+  icon?: IconName
+  iconColor?: string
+  onPress?: () => void
+  disabled?: boolean
+  last?: boolean
+  divider?: boolean
+  chevron?: boolean
+  style?: StyleProp<ViewStyle>
+  valueStyle?: StyleProp<TextStyle>
+  accessibilityLabel?: string
+  testID?: string
+}
+
 export function YRow({
+  title,
   label,
+  subtitle,
+  sub,
   value,
   valueColor,
+  left,
+  right,
+  children,
+  icon,
+  iconColor = C.sub,
+  onPress,
+  disabled = false,
+  last = false,
+  divider = true,
+  chevron,
   style,
-}: {
-  label: string
-  value: ReactNode
-  valueColor?: string
-  style?: StyleProp<ViewStyle>
-}) {
-  return (
-    <View
-      style={[
-        { ...hairline, flexDirection: 'row', gap: 12, justifyContent: 'space-between', paddingVertical: 12 },
-        style,
-      ]}
-    >
-      <Text style={[T.rowSub, { flexShrink: 1 }]}>{label}</Text>
-      {typeof value === 'string' ? (
-        <Text style={[T.row, { fontVariant: ['tabular-nums'] }, valueColor ? { color: valueColor } : null]}>
-          {value}
-        </Text>
+  valueStyle,
+  accessibilityLabel,
+  testID,
+}: YRowProps) {
+  const heading = title ?? label
+  const detail = subtitle ?? sub
+  const trailing = right ?? value
+
+  const contents = (
+    <>
+      {icon ? (
+        <View style={styles.rowIcon}>
+          <Ionicons name={icon} size={18} color={iconColor} />
+        </View>
+      ) : null}
+
+      {typeof left === 'string' ? <Text style={T.row}>{left}</Text> : left}
+
+      <View style={styles.flex}>
+        {heading ? <Text style={T.rowSub}>{heading}</Text> : null}
+        {detail ? <Text style={[T.small, styles.rowDetail]}>{detail}</Text> : null}
+        {typeof children === 'string' ? <Text style={T.bodyInk}>{children}</Text> : children}
+      </View>
+
+      {typeof trailing === 'string' || typeof trailing === 'number' ? (
+        <Text style={[styles.rowValue, valueColor ? { color: valueColor } : null, valueStyle]}>{trailing}</Text>
       ) : (
-        value
+        trailing
       )}
-    </View>
+
+      {(chevron ?? Boolean(onPress)) ? <Ionicons name="chevron-forward" size={15} color={C.faint} /> : null}
+    </>
+  )
+
+  const rowStyle = [styles.row, divider && !last && styles.rowDivider, disabled && styles.disabled, style]
+
+  if (!onPress) {
+    return (
+      <View style={rowStyle} testID={testID}>
+        {contents}
+      </View>
+    )
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? heading}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [...rowStyle, pressed && styles.rowPressed]}
+    >
+      {contents}
+    </Pressable>
   )
 }
+
+const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  buttonBase: {
+    borderRadius: 16,
+    paddingBottom: 3,
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.42,
+    shadowRadius: 9,
+    elevation: 4,
+  },
+  buttonFace: {
+    minHeight: 52,
+    borderRadius: 15,
+    borderWidth: 1,
+    overflow: 'hidden',
+    paddingHorizontal: 18,
+    paddingVertical: 13,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 9,
+  },
+  buttonCompact: {
+    minHeight: 42,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+  },
+  buttonText: {
+    fontFamily: F.medium,
+    fontSize: 15,
+    lineHeight: 21,
+    letterSpacing: -0.2,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  disabled: {
+    opacity: 0.55,
+  },
+  section: {
+    gap: 10,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontFamily: F.medium,
+    fontSize: 17,
+    lineHeight: 23,
+    letterSpacing: -0.35,
+    color: C.ink,
+  },
+  sectionSubtitle: {
+    marginTop: 3,
+  },
+  sectionBody: {
+    overflow: 'hidden',
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 19,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  sectionFlush: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
+  sectionHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 18,
+    right: 18,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255,255,255,0.085)',
+  },
+  row: {
+    minHeight: 48,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+  rowDivider: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: C.line,
+  },
+  rowIcon: {
+    width: 33,
+    height: 33,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: C.lineHi,
+    backgroundColor: C.cardHi,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowDetail: {
+    marginTop: 3,
+  },
+  rowValue: {
+    fontFamily: F.regular,
+    fontSize: 14,
+    lineHeight: 20,
+    color: C.ink,
+    textAlign: 'right',
+    flexShrink: 1,
+    fontVariant: ['tabular-nums'],
+  },
+  rowPressed: {
+    opacity: 0.65,
+  },
+})
