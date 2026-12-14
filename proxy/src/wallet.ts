@@ -20,6 +20,8 @@ type Multi = {
       name: string;
       symbol: string;
       price_usd: string | null;
+      total_reserve_in_usd?: string | null;
+      volume_usd?: { h24?: string | null };
       coingecko_coin_id: string | null;
     };
   }[];
@@ -32,6 +34,8 @@ export type WalletItem = {
   verdict: Extract<Verdict, "REAL" | "IMPOSTOR" | "UNVERIFIED">;
   headline: string;
   priceUsd: number | null;
+  reserveUsd: number | null;
+  volume24hUsd: number | null;
   stock: { id: string; ticker: string; name: string } | null;
   /** For a fake or unverified token: an official one to hold instead. */
   official: { symbol: string; issuerName: string; solanaMint: string } | null;
@@ -118,6 +122,14 @@ export function checkWallet(
         priceUsd:
           a.price_usd != null && Number.isFinite(Number(a.price_usd))
             ? Number(a.price_usd)
+            : null,
+        reserveUsd:
+          a.total_reserve_in_usd != null && Number.isFinite(Number(a.total_reserve_in_usd))
+            ? Math.round(Number(a.total_reserve_in_usd))
+            : null,
+        volume24hUsd:
+          a.volume_usd?.h24 != null && Number.isFinite(Number(a.volume_usd.h24))
+            ? Math.round(Number(a.volume_usd.h24))
             : null,
         stock: stock
           ? { id: stock.id, ticker: stock.ticker, name: stock.name }
