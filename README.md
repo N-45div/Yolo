@@ -13,8 +13,8 @@ Two tokens on Solana show the problem. Both are called "Tesla (Ondo Tokenized)",
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps track. All code was written during the hackathon (from 1 Dec 2026).
 
-> 📦 **APK:** [download yolo.apk](https://github.com/N-45div/OpenStock/releases/latest/download/yolo.apk) (Android, [all releases](https://github.com/N-45div/OpenStock/releases))
-> 🎬 **Demo video:** [watch yolo-demo.mp4](https://github.com/N-45div/OpenStock/releases/latest/download/yolo-demo.mp4) (1080p, 42s)
+> 📦 **APK:** [download yolo.apk](https://github.com/N-45div/Yolo/releases/latest/download/yolo.apk) (Android, [all releases](https://github.com/N-45div/Yolo/releases))
+> 🎬 **Demo video:** [watch on YouTube](https://youtu.be/4Odt1_5hbzg) (2:21). The release APK on an Android emulator with the Fake Wallet: catch the fake, connect, sign your choice, and check other links against it.
 
 | 3D Stock Vault Home | Flip to spot the fake | Fake vanity verdict | Official 3D certificate | Long-Tail Stocks Radar | 3D Seeker Wallet Vault |
 |---|---|---|---|---|---|
