@@ -14,11 +14,11 @@ Two tokens on Solana show the problem. Both are called "Tesla (Ondo Tokenized)",
 Built for the CoinGecko × Superteam **Long Tail** hackathon, Seeker Mobile Apps track. All code was written during the hackathon (from 1 Dec 2026).
 
 > 📦 **APK:** [download yolo.apk](https://github.com/N-45div/OpenStock/releases/latest/download/yolo.apk) (Android, [all releases](https://github.com/N-45div/OpenStock/releases))
-> 🎬 **Demo video:** _link (coming)_
+> 🎬 **Demo video:** [watch yolo-demo.mp4](https://github.com/N-45div/OpenStock/releases/download/v1.0.0/yolo-demo.mp4) (1080p, 42s)
 
-| Guess the fake | The fake, next to the one you saved | Save yours with a signature | Another issuer’s token |
-|---|---|---|---|
-| <img src="docs/screenshots/home.png" width="200" alt="Guess the fake"> | <img src="docs/screenshots/fake.png" width="200" alt="The fake, next to the one you saved"> | <img src="docs/screenshots/remember.png" width="200" alt="Save yours with a signature"> | <img src="docs/screenshots/other-issuer.png" width="200" alt="Another issuer’s token"> |
+| 3D Stock Vault Home | Flip to spot the fake | Fake vanity verdict | Official 3D certificate | Long-Tail Stocks Radar | 3D Seeker Wallet Vault |
+|---|---|---|---|---|---|
+| <img src="docs/screenshots/home.png" width="160" alt="3D Stock Vault Home"> | <img src="docs/screenshots/twins.png" width="160" alt="Flip to spot the fake"> | <img src="docs/screenshots/fake.png" width="160" alt="Fake vanity verdict"> | <img src="docs/screenshots/remember.png" width="160" alt="Official 3D certificate"> | <img src="docs/screenshots/stocks.png" width="160" alt="Long-Tail Stocks Radar"> | <img src="docs/screenshots/other-issuer.png" width="160" alt="3D Seeker Wallet Vault"> |
 
 ## The problem, measured
 
